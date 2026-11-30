@@ -18,11 +18,11 @@
   <a href="https://folio-planner-gamma.vercel.app/">
     <img src="https://img.shields.io/badge/Web_App-Live_Demo-231F1C?style=for-the-badge" alt="Web App" />
   </a>
-  <a href="https://github.com/ryota-1017/Folio/releases/latest">
-    <img src="https://img.shields.io/github/v/release/ryota-1017/Folio?style=for-the-badge&color=8C2D25&label=Release" alt="Latest Release" />
+  <a href="https://github.com/ryota-1017/Vellora/releases/latest">
+    <img src="https://img.shields.io/github/v/release/ryota-1017/Vellora?style=for-the-badge&color=8C2D25&label=Release" alt="Latest Release" />
   </a>
-  <a href="https://github.com/ryota-1017/Folio/stargazers">
-    <img src="https://img.shields.io/github/stars/ryota-1017/Folio?style=for-the-badge&color=366B47" alt="GitHub Stars" />
+  <a href="https://github.com/ryota-1017/Vellora/stargazers">
+    <img src="https://img.shields.io/github/stars/ryota-1017/Vellora?style=for-the-badge&color=366B47" alt="GitHub Stars" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Web_PWA_%7C_Android-224363?style=for-the-badge" alt="Platform" />
 </p>
@@ -78,14 +78,14 @@
 
 ### 2. Android アプリ（GitHub Releases / Obtainium）
 
-1. [GitHub Releases](https://github.com/ryota-1017/Folio/releases) から最新の APK をダウンロードしてインストールします。
-2. 自動アップデートを行いたい場合は、Android の **[Obtainium](https://github.com/ImranR98/Obtainium)** にこのリポジトリ URL（`https://github.com/ryota-1017/Folio`）を登録すると、新しいリリース公開時に自動で更新通知・インストールが行えます。
+1. [GitHub Releases](https://github.com/ryota-1017/Vellora/releases) から最新の APK をダウンロードしてインストールします。
+2. 自動アップデートを行いたい場合は、Android の **[Obtainium](https://github.com/ImranR98/Obtainium)** にこのリポジトリ URL（`https://github.com/ryota-1017/Vellora`）を登録すると、新しいリリース公開時に自動で更新通知・インストールが行えます。
 
 ### 3. ソースコードからビルド
 
 ```bash
-git clone https://github.com/ryota-1017/Folio.git
-cd Folio
+git clone https://github.com/ryota-1017/Vellora.git
+cd Vellora
 ./gradlew assembleDebug
 ```
 
