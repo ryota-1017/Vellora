@@ -20,6 +20,10 @@ function render() {
     return { left: r.left - tr.left, width: r.width, trackWidth: tr.width };
   });
 
+  const prevHeaderMonthEl = document.getElementById('header-month-group');
+  const prevHeaderMonthLeft = prevHeaderMonthEl ? prevHeaderMonthEl.getBoundingClientRect().left : null;
+  const hadHeaderBackBtn = Boolean(document.getElementById('header-back-btn'));
+
   const root = document.getElementById('app');
   const isPortrait = isPortraitLayout();
 
@@ -77,28 +81,30 @@ function render() {
       <header class="${isPortrait ? 'px-3 pt-2.5 pb-1.5' : 'px-6 pt-5 pb-2'} flex items-center justify-between shrink-0 gap-2">
         <div class="flex items-center ${isPortrait ? 'gap-2' : 'gap-3'} min-w-0">
           ${state.appMode === 'calendar' && state.selectedDate ? `
-            <button type="button" onclick="closeDailyToHome()" title="月間カレンダーに戻る (Esc)"
+            <button id="header-back-btn" type="button" onclick="closeDailyToHome()" title="月間カレンダーに戻る (Esc)"
               class="${isPortrait ? 'w-8 h-8' : 'mr-1 w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition shrink-0">
               ${ICONS.arrow_back}
             </button>
           ` : ''}
-          <span class="${isPortrait ? 'text-3xl' : 'text-4xl md:text-5xl'} font-bold tracking-tighter leading-none text-[#231F1C]">
-            ${state.currentMonth}
-          </span>
-          <div class="flex flex-col justify-center min-w-0">
-            <span class="${isPortrait ? 'text-xs' : 'text-sm md:text-base'} font-semibold leading-tight text-[#231F1C] truncate">
-              ${MONTH_NAMES_EN[state.currentMonth - 1]}
+          <div id="header-month-group" class="flex items-center ${isPortrait ? 'gap-2' : 'gap-3'} min-w-0">
+            <span class="${isPortrait ? 'text-3xl' : 'text-4xl md:text-5xl'} font-bold tracking-tighter leading-none text-[#231F1C]">
+              ${state.currentMonth}
             </span>
-            <div class="flex items-center gap-0.5 mt-0.5 text-xs text-[#38322D]">
-              <button type="button" onclick="setYear(-1)" title="前の年"
-                class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
-                ${ICONS.chevron_left}
-              </button>
-              <span class="font-semibold tracking-wider text-[#231F1C]">${state.currentYear}</span>
-              <button type="button" onclick="setYear(1)" title="次の年"
-                class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
-                ${ICONS.chevron_right}
-              </button>
+            <div class="flex flex-col justify-center min-w-0">
+              <span class="${isPortrait ? 'text-xs' : 'text-sm md:text-base'} font-semibold leading-tight text-[#231F1C] truncate">
+                ${MONTH_NAMES_EN[state.currentMonth - 1]}
+              </span>
+              <div class="flex items-center gap-0.5 mt-0.5 text-xs text-[#38322D]">
+                <button type="button" onclick="setYear(-1)" title="前の年"
+                  class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
+                  ${ICONS.chevron_left}
+                </button>
+                <span class="font-semibold tracking-wider text-[#231F1C]">${state.currentYear}</span>
+                <button type="button" onclick="setYear(1)" title="次の年"
+                  class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
+                  ${ICONS.chevron_right}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -227,6 +233,36 @@ function render() {
     if (searchEl) {
       searchEl.focus();
       searchEl.selectionStart = searchEl.selectionEnd = searchEl.value.length;
+    }
+  }
+
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nextHeaderMonthEl = document.getElementById('header-month-group');
+  const nextHeaderBackBtn = document.getElementById('header-back-btn');
+  const hasHeaderBackBtn = Boolean(nextHeaderBackBtn);
+
+  if (!prefersReducedMotion && prevHeaderMonthLeft !== null && nextHeaderMonthEl && hadHeaderBackBtn !== hasHeaderBackBtn) {
+    const nextLeft = nextHeaderMonthEl.getBoundingClientRect().left;
+    const dx = prevHeaderMonthLeft - nextLeft;
+    if (Math.abs(dx) > 2 && typeof nextHeaderMonthEl.animate === 'function') {
+      nextHeaderMonthEl.animate([
+        { transform: `translateX(${dx}px)` },
+        { transform: 'translateX(0px)' }
+      ], {
+        duration: 300,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+      });
+    }
+    if (!hadHeaderBackBtn && hasHeaderBackBtn && nextHeaderBackBtn && typeof nextHeaderBackBtn.animate === 'function') {
+      nextHeaderBackBtn.animate([
+        { opacity: 0, transform: 'scale(0.66) translateX(-8px)' },
+        { opacity: 1, transform: 'scale(1) translateX(0px)' }
+      ], {
+        duration: 240,
+        delay: 45,
+        easing: 'cubic-bezier(0.34, 1.35, 0.64, 1)',
+        fill: 'backwards'
+      });
     }
   }
 
