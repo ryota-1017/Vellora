@@ -229,9 +229,15 @@ input, textarea, select {
 
 .mobile-sheet-surface {
   background: linear-gradient(180deg, #FEFDFB 0%, #FAF8F4 100%);
+  overscroll-behavior-y: contain;
+}
+.mobile-sheet-handle {
+  touch-action: none;
 }
 .mobile-sheet-dragging {
   box-shadow: 0 -18px 44px -10px rgba(29, 29, 31, 0.22), 0 -2px 8px rgba(29, 29, 31, 0.08);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
 }
 
 /* Splash Start Screen */
@@ -289,25 +295,54 @@ input, textarea, select {
   from { opacity: 0.25; transform: translateY(-22px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes velloraCalReveal {
+  from { opacity: 0.35; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
 @keyframes velloraDayFade {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+@keyframes velloraTabSlideRight {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes velloraTabSlideLeft {
+  from { opacity: 0; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 @keyframes velloraModePop {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: scale(0.975); }
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes velloraModalPop {
-  from { opacity: 0; transform: translateY(18px) scale(0.93); }
+  from { opacity: 0; transform: translateY(16px) scale(0.94); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes velloraModalOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(12px) scale(0.95); }
 }
 @keyframes velloraBackdropFade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes velloraBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 @keyframes velloraToastDrop {
-  from { opacity: 0; transform: translate(-50%, -24px) scale(0.92); }
+  from { opacity: 0; transform: translate(-50%, -22px) scale(0.94); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes velloraToastOut {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -18px) scale(0.95); }
+}
+@keyframes velloraNumPop {
+  0% { transform: scale(0.75); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1); }
 }
 @keyframes velloraExpandIn {
   from { opacity: 0; transform: translateY(-6px) scaleY(0.95); }
@@ -343,26 +378,41 @@ input, textarea, select {
 .anim-fade-in { animation: velloraFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-slide-right { animation: velloraSlideFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-slide-left { animation: velloraSlideFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-sheet-up { animation: velloraSheetUp 0.30s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-sheet-up { animation: velloraSheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-sheet-down { animation: velloraSheetDown 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-day-fade { animation: velloraDayFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-mode-pop { animation: velloraModePop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-modal-pop { animation: velloraModalPop 0.30s cubic-bezier(0.34, 1.32, 0.64, 1) both; }
+.anim-cal-reveal { animation: velloraCalReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-day-fade { animation: velloraDayFade 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-tab-right { animation: velloraTabSlideRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-tab-left { animation: velloraTabSlideLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-mode-pop { animation: velloraModePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-modal-pop { animation: velloraModalPop 0.28s cubic-bezier(0.34, 1.26, 0.64, 1) both; }
+.anim-modal-out { animation: velloraModalOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards; }
 .anim-backdrop-in { animation: velloraBackdropFade 0.18s ease-out both; }
-.anim-toast-drop { animation: velloraToastDrop 0.32s cubic-bezier(0.34, 1.32, 0.64, 1) both; }
+.anim-backdrop-out { animation: velloraBackdropOut 0.16s ease-out forwards; }
+.anim-toast-drop { animation: velloraToastDrop 0.30s cubic-bezier(0.34, 1.28, 0.64, 1) both; }
+.anim-toast-out { animation: velloraToastOut 0.20s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.anim-num-pop { animation: velloraNumPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 .anim-expand-in { transform-origin: top center; animation: velloraExpandIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-card-in { animation: velloraCardCascade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-tile-pop { animation: velloraTilePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.anim-today-pulse { animation: velloraTodayPulse 0.58s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-card-in { animation: velloraCardCascade 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-tile-pop { animation: velloraTilePop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-today-pulse { animation: velloraTodayPulse 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-check-pop { animation: velloraCheckPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-.anim-strike-draw { text-decoration: line-through; animation: velloraStrikeDraw 0.32s ease-out both; }
+.anim-strike-draw { text-decoration: line-through; animation: velloraStrikeDraw 0.30s ease-out both; }
 .anim-live-glow { animation: velloraLiveGlow 2.2s ease-in-out infinite; }
 
 button, .day-tile, .soft-card-3d, .pill-thumb {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
 }
 button:active, .day-tile:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Keyboard Shortcut Hint */

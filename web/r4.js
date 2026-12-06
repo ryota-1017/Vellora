@@ -155,7 +155,7 @@ function render() {
       ${(() => {
         if (state.aiBannerMessage) {
           return `
-            <div class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop">
+            <div data-toast-type="banner" class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop">
               <span class="text-[#D4A853] shrink-0">${ICONS.auto_awesome}</span>
               <span class="truncate">${escapeHtml(state.aiBannerMessage)}</span>
               <button type="button" onclick="closeBanner()" title="閉じる" class="w-5 h-5 rounded-full hover:bg-black/10 flex items-center justify-center shrink-0">${ICONS.close}</button>
