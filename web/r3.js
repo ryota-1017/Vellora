@@ -47,7 +47,7 @@ function renderSearchResultsHtml() {
       ${matchedNotes.map(([dStr, text]) => {
         const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 70);
         return `
-          <button type="button" onclick="closeModal(); state.mobileDailyTab='note'; selectDate('${escapeHtml(dStr)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition">
+          <button type="button" onclick="closeModal(true); state.mobileDailyTab='note'; selectDate('${escapeHtml(dStr)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-[#231F1C]">${escapeHtml(dStr.replace(/-/g, '.'))}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#47413B]">ノート</span>
@@ -78,8 +78,8 @@ function renderModalHtml() {
     const isAllDay = editingItem ? !editingItem.startTime : state.newAllDay;
 
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[88vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[88vh]">
           <div class="flex items-center justify-between pb-4 border-b grid-hairline shrink-0">
             <h3 class="text-base font-bold text-[#231F1C]">${editingItem ? 'スケジュール編集' : '新規スケジュール追加'}</h3>
             <button type="button" onclick="closeModal()" title="閉じる"
@@ -166,9 +166,10 @@ function renderModalHtml() {
     const dayLabel = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][state.activeCourseSlot.dayOfWeek] || 'Day';
     const rate = course ? calcAttendanceRate(course) : null;
 
+    const updatedStatKey = consumeUpdatedStatKey();
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop">
           <div class="flex items-center justify-between pb-4 border-b grid-hairline">
             <h3 class="text-base font-bold text-[#231F1C]">${dayLabel} ${state.activeCourseSlot.period}限</h3>
             <div class="flex items-center gap-2">
@@ -247,7 +248,7 @@ function renderModalHtml() {
                 ].map(cnt => `
                   <div class="p-3.5 rounded-2xl bg-[#EFECE6] shadow-inner flex flex-col items-center">
                     <span class="text-xs font-semibold text-[#38322D]">${cnt.label}</span>
-                    <span class="text-xl font-bold my-1 ${cnt.color}">${course[cnt.key]}</span>
+                    <span class="text-xl font-bold my-1 ${cnt.color} ${updatedStatKey === `${course.id}:${cnt.key}` ? 'anim-num-pop' : ''}">${course[cnt.key]}</span>
                     <div class="flex items-center gap-2">
                       <button type="button" onclick="updateCourseStat('${escapeHtml(course.id)}', '${cnt.key}', -1)" title="減らす" class="w-7 h-7 rounded-full pill-thumb flex items-center justify-center">${ICONS.remove}</button>
                       <button type="button" onclick="updateCourseStat('${escapeHtml(course.id)}', '${cnt.key}', 1)" title="増やす" class="w-7 h-7 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-sm flex items-center justify-center">${ICONS.add_sm}</button>
@@ -263,8 +264,8 @@ function renderModalHtml() {
   } else if (state.modal === 'sync') {
     const linkedAccounts = Object.values(state.accountLinks || {});
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
           <div class="flex items-center justify-between pb-4 border-b grid-hairline shrink-0">
             <h3 class="text-base font-bold text-[#231F1C]">Googleログイン・APIキー同期</h3>
             <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
@@ -342,8 +343,8 @@ function renderModalHtml() {
     `;
   } else if (state.modal === 'settings') {
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
           <div class="flex items-center justify-between pb-4 border-b grid-hairline shrink-0">
             <h3 class="text-base font-bold text-[#231F1C]">設定</h3>
             <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
@@ -478,8 +479,8 @@ function renderModalHtml() {
     `;
   } else if (state.modal === 'search') {
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[80vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[80vh]">
           <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
             <h3 class="text-base font-bold text-[#231F1C]">予定・ノート検索</h3>
             <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
@@ -497,8 +498,8 @@ function renderModalHtml() {
   } else if (state.modal === 'timetable_audit') {
     const info = state.timetableDebugInfo || { included: [], skipped: [], rangeStart: '', rangeEnd: '' };
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-lg soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[82vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-lg soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[82vh]">
           <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
             <div>
               <h3 class="text-base font-bold text-[#231F1C]">授業の自動反映・未反映確認</h3>
@@ -548,15 +549,15 @@ function renderModalHtml() {
       const st = CATEGORY_STYLES[it.category] || CATEGORY_STYLES.personal;
       const formattedMemo = formatMemoText(it.memo);
       modalHtml = `
-        <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-          <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[84vh]">
+        <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+          <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[84vh]">
             <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0 gap-2">
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${st.bg} ${st.text}">
                 ${st.label}
               </span>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="openEditItemModal('${escapeHtml(it.id)}')" title="編集" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition">${ICONS.edit}</button>
-                <button type="button" onclick="deleteItem('${escapeHtml(it.id)}'); closeModal();" title="削除" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#B83B2E] transition">${ICONS.delete}</button>
+                <button type="button" onclick="deleteItem('${escapeHtml(it.id)}'); closeModal(true);" title="削除" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#B83B2E] transition">${ICONS.delete}</button>
                 <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
               </div>
             </div>
@@ -604,8 +605,8 @@ function renderModalHtml() {
       .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
 
     modalHtml = `
-      <div onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[82vh]">
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[82vh]">
           <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
             <div>
               <h3 class="text-base font-bold text-[#231F1C]">学校の予定（${schoolItems.length}件）</h3>
