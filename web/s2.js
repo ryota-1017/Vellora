@@ -468,15 +468,21 @@ window.reanalyzeTimetable = () => {
 // Animation & transition tokens
 let _pendingSheetAnim = '';
 let _pendingDayPreviewAnim = '';
+let _pendingUniDayAnim = '';
 let _pendingExpandRect = null;
 let _justJumpedToToday = false;
 let _justCompletedTaskId = null;
+let _justUpdatedStatKey = null;
+let _animateCardsNextRender = true;
 
 function consumeSheetAnim() { const a = _pendingSheetAnim; _pendingSheetAnim = ''; return a; }
 function consumeDayPreviewAnim() { const a = _pendingDayPreviewAnim; _pendingDayPreviewAnim = ''; return a; }
+function consumeUniDayAnim() { const a = _pendingUniDayAnim; _pendingUniDayAnim = ''; return a; }
 function consumeExpandRect() { const r = _pendingExpandRect; _pendingExpandRect = null; return r; }
 function consumeTodayHighlight() { const v = _justJumpedToToday; _justJumpedToToday = false; return v; }
 function consumeJustCompletedTask() { const id = _justCompletedTaskId; _justCompletedTaskId = null; return id; }
+function consumeUpdatedStatKey() { const k = _justUpdatedStatKey; _justUpdatedStatKey = null; return k; }
+function consumeAnimateCards() { const v = _animateCardsNextRender; _animateCardsNextRender = false; return v; }
 
 window.dismissSplash = () => {
   const el = document.getElementById('vellora-splash');
@@ -547,22 +553,26 @@ window.checkGitHubReleaseUpdate = async (manual = false) => {
 
 window.handleMobileDayTap = (dateStr, sourceEl) => {
   if (state.selectedMobileDay === dateStr) {
-    _pendingSheetAnim = '';
+    _pendingSheetAnim = 'none';
+    _animateCardsNextRender = false;
     window.selectDate(dateStr, sourceEl);
     return;
   }
   _pendingDayPreviewAnim = 'anim-day-fade';
+  _animateCardsNextRender = true;
   state.selectedMobileDay = dateStr;
   render();
 };
 
 window.closeDailyToHome = () => {
-  _pendingSheetAnim = 'anim-sheet-down';
+  _pendingSheetAnim = 'anim-cal-reveal';
+  _animateCardsNextRender = false;
   window.selectDate(null);
 };
 
 // Mobile Daily Sheet swipe down to dismiss
 let _dailySwipeStartY = 0;
+let _dailySwipeStartTime = 0;
 let _dailySwipeCanDismiss = false;
 
 window.onDailyTouchStart = (e) => {
@@ -571,6 +581,7 @@ window.onDailyTouchStart = (e) => {
     return;
   }
   _dailySwipeStartY = e.touches[0].clientY;
+  _dailySwipeStartTime = Date.now();
   const scroller = e.target && e.target.closest ? e.target.closest('[data-scroll-key], textarea') : null;
   _dailySwipeCanDismiss = !scroller || scroller.scrollTop <= 2;
 };
@@ -583,8 +594,9 @@ window.onDailyTouchMove = (e) => {
   if (dy > 6) {
     if (e.cancelable) e.preventDefault();
     el.style.transition = 'none';
-    el.style.transform = `translateY(${Math.min(dy * 0.9, 260)}px) scale(${Math.max(0.94, 1 - dy * 0.00022)})`;
-    el.style.opacity = String(Math.max(0.45, 1 - dy / 380));
+    el.style.willChange = 'transform, opacity';
+    el.style.transform = `translateY(${Math.min(dy * 0.88, 280)}px) scale(${Math.max(0.94, 1 - dy * 0.00022)})`;
+    el.style.opacity = String(Math.max(0.42, 1 - dy / 360));
   } else {
     el.style.transform = '';
     el.style.opacity = '';
@@ -594,13 +606,15 @@ window.onDailyTouchMove = (e) => {
 window.onDailyTouchEnd = (e) => {
   if (!_dailySwipeCanDismiss || !e.changedTouches || e.changedTouches.length !== 1) return;
   const dy = e.changedTouches[0].clientY - _dailySwipeStartY;
+  const dt = Math.max(1, Date.now() - _dailySwipeStartTime);
+  const velocity = dy / dt;
   const el = document.getElementById('mobile-daily-sheet');
   _dailySwipeCanDismiss = false;
-  if (dy > 64 && el) {
+  if ((dy > 64 || (dy > 28 && velocity > 0.45)) && el) {
     el.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
     el.style.transform = `translateY(${Math.min(window.innerHeight * 0.45, 320)}px) scale(0.95)`;
     el.style.opacity = '0';
-    setTimeout(() => { window.closeDailyToHome(); }, 180);
+    setTimeout(() => { window.closeDailyToHome(); }, 190);
   } else if (dy > 64) {
     window.closeDailyToHome();
   } else if (el) {
@@ -650,6 +664,8 @@ function resetBoundarySheetStyle(sheet, cal) {
     sheet.style.transform = '';
   }
   if (cal) {
+    cal.style.flex = '';
+    cal.style.height = '';
     cal.style.willChange = '';
     cal.style.transition = '';
     cal.style.transform = '';
@@ -659,10 +675,21 @@ function resetBoundarySheetStyle(sheet, cal) {
 
 function enterBoundaryDragMode(sheet) {
   const container = document.getElementById('mobile-home-container');
+  const cal = document.getElementById('mobile-home-cal');
   if (!sheet || !container) return false;
   const cRect = container.getBoundingClientRect();
   const sRect = sheet.getBoundingClientRect();
   _boundaryStartTop = Math.max(40, sRect.top - cRect.top);
+
+  // Lock calendar height before lifting sheet out of flex flow so it never stretches
+  if (cal) {
+    const calRect = cal.getBoundingClientRect();
+    cal.style.flex = 'none';
+    cal.style.height = `${calRect.height}px`;
+    cal.style.transformOrigin = 'center top';
+    cal.style.willChange = 'transform, opacity';
+  }
+
   sheet.classList.add('mobile-sheet-dragging');
   sheet.style.position = 'absolute';
   sheet.style.top = '0px';
@@ -690,20 +717,21 @@ function launchSheetToFull(activeDay) {
   }
   _boundaryDragging = false;
   if (sheet) {
-    sheet.style.transition = 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)';
+    sheet.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
     sheet.style.transform = 'translateY(0px)';
   }
   if (cal) {
     cal.style.willChange = 'transform, opacity';
-    cal.style.transition = 'transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease';
-    cal.style.transform = 'scale(0.93)';
+    cal.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease';
+    cal.style.transform = 'scale(0.94)';
     cal.style.opacity = '0';
   }
   setTimeout(() => {
-    _pendingSheetAnim = '';
+    _pendingSheetAnim = 'none';
+    _animateCardsNextRender = false;
     _boundaryLaunched = false;
     window.selectDate(activeDay);
-  }, 265);
+  }, 255);
 }
 
 window.onBoundaryTouchStart = (e) => {
@@ -772,10 +800,15 @@ window.onBoundaryTouchEnd = (e, activeDay) => {
   }
 };
 
-window.setSelectedMobileDay = (dateStr) => { state.selectedMobileDay = dateStr; render(); };
-window.setUniSelectedDay = (d) => { state.uniSelectedDay = d; render(); };
-window.toggleUniGridMobile = () => { state.uniGridMobile = !state.uniGridMobile; render(); };
-window.setCategoryFilter = (cat) => { state.categoryFilter = cat; render(); };
+window.setSelectedMobileDay = (dateStr) => { state.selectedMobileDay = dateStr; _pendingDayPreviewAnim = 'anim-day-fade'; _animateCardsNextRender = true; render(); };
+window.setUniSelectedDay = (d) => {
+  const prev = state.uniSelectedDay || 0;
+  _pendingUniDayAnim = d > prev ? 'anim-tab-right' : (d < prev ? 'anim-tab-left' : '');
+  state.uniSelectedDay = d;
+  render();
+};
+window.toggleUniGridMobile = () => { state.uniGridMobile = !state.uniGridMobile; _pendingSheetAnim = 'anim-mode-pop'; render(); };
+window.setCategoryFilter = (cat) => { state.categoryFilter = cat; _animateCardsNextRender = true; render(); };
 
 // Partial DOM update for search (preserves IME composition and input focus)
 window.setSearchQuery = (q) => {
@@ -862,23 +895,37 @@ window.setAppMode = (mode) => {
   render();
 };
 
-window.setMobileDailyTab = (t) => { state.mobileDailyTab = t; _pendingSheetAnim = 'anim-mode-pop'; render(); };
+window.setMobileDailyTab = (t) => {
+  if (state.mobileDailyTab === t) return;
+  _pendingSheetAnim = t === 'note' ? 'anim-tab-right' : 'anim-tab-left';
+  _animateCardsNextRender = false;
+  state.mobileDailyTab = t;
+  render();
+};
 window.toggleMobileHomeView = () => {
   state.mobileHomeView = state.mobileHomeView === 'calendar' ? 'agenda' : 'calendar';
   state.showPastAgenda = false;
   _pendingSheetAnim = 'anim-mode-pop';
+  _animateCardsNextRender = true;
   render();
 };
 window.togglePastAgenda = () => { state.showPastAgenda = !state.showPastAgenda; render(); };
-window.setMobileUniTab = (t) => { state.mobileUniTab = t; _pendingSheetAnim = 'anim-mode-pop'; render(); };
+window.setMobileUniTab = (t) => {
+  if (state.mobileUniTab === t) return;
+  _pendingSheetAnim = t === 'deadlines' ? 'anim-tab-right' : 'anim-tab-left';
+  state.mobileUniTab = t;
+  render();
+};
 
 window.selectDate = (dateStr, sourceEl) => {
   if (dateStr && sourceEl && sourceEl.getBoundingClientRect) {
     const rect = sourceEl.getBoundingClientRect();
     _pendingExpandRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-    _pendingSheetAnim = '';
+    _pendingSheetAnim = 'none';
+    _animateCardsNextRender = false;
   } else if (dateStr && !state.selectedDate && !_pendingSheetAnim) {
     _pendingSheetAnim = 'anim-sheet-up';
+    _animateCardsNextRender = true;
   }
   state.selectedDate = dateStr || null;
   if (dateStr && window.history && window.history.pushState) {
@@ -960,7 +1007,9 @@ window.toggleNewAllDay = (checked) => {
   }
 };
 
-window.closeModal = () => {
+let _modalClosing = false;
+function finalizeCloseModal() {
+  _modalClosing = false;
   state.modal = null;
   state.activeCourseSlot = null;
   state.editingCourseMode = false;
@@ -970,9 +1019,37 @@ window.closeModal = () => {
   state.detailItemId = null;
   state.schoolDayModalDate = null;
   render();
+}
+
+window.closeModal = (immediate = false) => {
+  if (!state.modal || _modalClosing) return;
+  const backdrop = document.querySelector('.vellora-modal-backdrop');
+  const card = document.querySelector('.vellora-modal-card');
+  if (!immediate && backdrop && card) {
+    _modalClosing = true;
+    backdrop.classList.remove('anim-backdrop-in');
+    backdrop.classList.add('anim-backdrop-out');
+    card.classList.remove('anim-modal-pop');
+    card.classList.add('anim-modal-out');
+    setTimeout(finalizeCloseModal, 155);
+    return;
+  }
+  finalizeCloseModal();
 };
 
-window.closeBanner = () => { state.aiBannerMessage = null; render(); };
+function dismissToastElement() {
+  state.aiBannerMessage = null;
+  _lastToastMsg = null;
+  clearTimeout(_toastTimer);
+  const el = document.querySelector('.vellora-toast[data-toast-type="banner"]');
+  if (el) {
+    el.classList.remove('anim-toast-drop');
+    el.classList.add('anim-toast-out');
+    setTimeout(() => { if (el && el.parentNode) el.remove(); }, 200);
+  }
+}
+
+window.closeBanner = () => { dismissToastElement(); };
 
 let _toastTimer = null;
 let _lastToastMsg = null;
@@ -981,9 +1058,7 @@ function syncToastTimer() {
     _lastToastMsg = state.aiBannerMessage;
     clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => {
-      state.aiBannerMessage = null;
-      _lastToastMsg = null;
-      render();
+      dismissToastElement();
     }, 3600);
   } else if (!state.aiBannerMessage) {
     _lastToastMsg = null;

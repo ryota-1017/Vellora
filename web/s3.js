@@ -248,7 +248,10 @@ window.deleteCourseSlot = (courseId) => {
 
 window.updateCourseStat = (courseId, field, delta) => {
   const c = state.courses.find(x => x.id === courseId);
-  if (c) c[field] = Math.max(0, (c[field] || 0) + delta);
+  if (c) {
+    c[field] = Math.max(0, (c[field] || 0) + delta);
+    _justUpdatedStatKey = `${courseId}:${field}`;
+  }
   render();
 };
 
