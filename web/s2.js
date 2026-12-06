@@ -474,6 +474,7 @@ let _justJumpedToToday = false;
 let _justCompletedTaskId = null;
 let _justUpdatedStatKey = null;
 let _animateCardsNextRender = true;
+let _revealHiddenOnPullUp = false;
 
 function consumeSheetAnim() { const a = _pendingSheetAnim; _pendingSheetAnim = ''; return a; }
 function consumeDayPreviewAnim() { const a = _pendingDayPreviewAnim; _pendingDayPreviewAnim = ''; return a; }
@@ -483,6 +484,7 @@ function consumeTodayHighlight() { const v = _justJumpedToToday; _justJumpedToTo
 function consumeJustCompletedTask() { const id = _justCompletedTaskId; _justCompletedTaskId = null; return id; }
 function consumeUpdatedStatKey() { const k = _justUpdatedStatKey; _justUpdatedStatKey = null; return k; }
 function consumeAnimateCards() { const v = _animateCardsNextRender; _animateCardsNextRender = false; return v; }
+function consumeRevealHiddenOnPullUp() { const v = _revealHiddenOnPullUp; _revealHiddenOnPullUp = false; return v; }
 
 window.dismissSplash = () => {
   const el = document.getElementById('vellora-splash');
@@ -729,6 +731,7 @@ function launchSheetToFull(activeDay) {
   setTimeout(() => {
     _pendingSheetAnim = 'none';
     _animateCardsNextRender = false;
+    _revealHiddenOnPullUp = true;
     _boundaryLaunched = false;
     window.selectDate(activeDay);
   }, 255);
