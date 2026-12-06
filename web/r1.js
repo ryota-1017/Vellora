@@ -22,7 +22,7 @@ function renderScheduleCardHtml(it) {
   }
 
   return `
-    <div onclick="openItemDetail('${escapeHtml(it.id)}')" class="group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d anim-card-in hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing}">
+    <div onclick="openItemDetail('${escapeHtml(it.id)}')" class="group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing}">
       <div class="w-12 sm:w-16 shrink-0 pt-0.5 text-right">
         <div class="text-xs sm:text-sm font-bold text-[#231F1C]">${escapeHtml(it.startTime) || '終日'}</div>
         ${it.endTime ? `<div class="text-[11px] sm:text-xs text-[#47413B] mt-0.5">${escapeHtml(it.endTime)}</div>` : ''}
@@ -79,7 +79,7 @@ function renderSchoolGroupCardHtml(classItems, targetDate) {
   const displayCourses = nonTransit.length > 0 ? nonTransit : sorted;
 
   return `
-    <div class="space-y-1.5 anim-card-in">
+    <div class="space-y-1.5">
       <div onclick="toggleSchoolDayExpand('${escapeHtml(targetDate)}')" class="group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer">
         <div class="w-12 sm:w-16 shrink-0 pt-0.5 text-right">
           <div class="text-xs sm:text-sm font-bold text-[#231F1C]">${escapeHtml(firstStart) || '学校'}</div>
@@ -180,7 +180,7 @@ function buildOrderedDayDisplayItems(dayItems, dateStr, isMobileCell = false) {
   return [...allDayOthers, ...beforeSchool, schoolChip, ...afterSchool];
 }
 
-function renderGroupedScheduleListHtml(dayItems, targetDate) {
+function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = false) {
   const classItems = dayItems.filter(it => it.category === 'class');
   const otherItems = dayItems.filter(it => it.category !== 'class');
   const bounds = classItems.length > 0 ? getSchoolTimeBounds(classItems) : { startMins: 9999, endMins: 9999 };
@@ -202,7 +202,8 @@ function renderGroupedScheduleListHtml(dayItems, targetDate) {
 
   entries.sort((a, b) => a.sortMins - b.sortMins);
   return entries.map((e, idx) => {
-    const delay = Math.min(idx * 36, 216);
+    if (!animateCards) return `<div>${e.html}</div>`;
+    const delay = Math.min(idx * 34, 204);
     return `<div class="anim-card-in" style="animation-delay:${delay}ms">${e.html}</div>`;
   }).join('');
 }
@@ -237,7 +238,9 @@ function renderSmartStatusStripHtml() {
 function renderCalendarBody(isPortrait) {
   TODAY_STR = getTodayStr();
   let sheetBodyHtml = '';
-  const sheetAnimClass = consumeSheetAnim();
+  const rawSheetAnim = consumeSheetAnim();
+  const sheetAnimClass = rawSheetAnim === 'none' ? '' : rawSheetAnim;
+  const shouldAnimateCards = consumeAnimateCards();
   const todayPulse = consumeTodayHighlight();
   const filterFn = (it) => (state.categoryFilter === 'all' || it.category === state.categoryFilter) && !/睡眠/.test(it.title || '');
   const filteredByDate = new Map();
@@ -281,7 +284,7 @@ function renderCalendarBody(isPortrait) {
                   </button>
                   <button type="button" onclick="selectDate('${dStr}')" class="text-[11px] font-semibold text-[#38322D] hover:underline">ノート</button>
                 </div>
-                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr)}</div>
+                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr, shouldAnimateCards)}</div>
               </div>
             `;
           }).join('');
@@ -375,7 +378,7 @@ function renderCalendarBody(isPortrait) {
               <div class="flex-1 min-h-0 flex flex-col gap-1">${mobileRowsHtml}</div>
             </div>
             <div id="mobile-home-sheet" ontouchstart="onBoundaryTouchStart(event)" ontouchmove="onBoundaryTouchMove(event, '${activeDay}')" ontouchend="onBoundaryTouchEnd(event, '${activeDay}')" class="mobile-sheet-surface flex-1 min-h-0 flex flex-col pt-1 border-t grid-hairline overflow-hidden rounded-t-[24px]">
-              <div class="shrink-0 select-none pb-1">
+              <div class="mobile-sheet-handle shrink-0 select-none pb-1">
                 <div onclick="selectDate('${activeDay}')" title="上にスワイプまたはタップして全体表示" class="flex justify-center pb-1 cursor-pointer">
                   <span class="w-10 h-1 rounded-full bg-[#B4ACA0]"></span>
                 </div>
@@ -408,7 +411,7 @@ function renderCalendarBody(isPortrait) {
               </div>
               <div data-scroll-key="mobile-day" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-20 pr-0.5 ${dayPreviewAnim}">
                 ${activeItems.length > 0
-                  ? renderGroupedScheduleListHtml(activeItems, activeDay)
+                  ? renderGroupedScheduleListHtml(activeItems, activeDay, shouldAnimateCards)
                   : `<div class="py-4 text-center space-y-2">
                        <div class="text-xs text-[#59524A]">この日の予定はありません</div>
                        <button type="button" onclick="openQuickAddOnDate('${activeDay}')" class="px-3 py-1 rounded-full pill-thumb text-[11px] font-semibold text-[#231F1C]">＋ 予定を追加</button>
@@ -554,7 +557,7 @@ function renderCalendarBody(isPortrait) {
       .filter(it => it.date === target)
       .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
     const scheduleCardsHtml = dayItems.length > 0
-      ? renderGroupedScheduleListHtml(dayItems, target)
+      ? renderGroupedScheduleListHtml(dayItems, target, shouldAnimateCards)
       : `
         <div class="h-full flex flex-col items-center justify-center text-center py-14 text-[#59524A] gap-3">
           <p class="text-sm font-medium">この日の予定はまだ登録されていません</p>
@@ -650,14 +653,16 @@ function renderCalendarBody(isPortrait) {
     `;
 
     if (isPortrait) {
+      const dailyAnim = rawSheetAnim === 'none' ? '' : (sheetAnimClass || 'anim-fade-in');
       sheetBodyHtml = `
-        <div id="mobile-daily-sheet" data-daily-expand-root="1" ontouchstart="onDailyTouchStart(event)" ontouchmove="onDailyTouchMove(event)" ontouchend="onDailyTouchEnd(event)" class="flex-1 flex flex-col px-3 pb-3 pt-1 overflow-hidden ${sheetAnimClass || 'anim-fade-in'}">
+        <div id="mobile-daily-sheet" data-daily-expand-root="1" ontouchstart="onDailyTouchStart(event)" ontouchmove="onDailyTouchMove(event)" ontouchend="onDailyTouchEnd(event)" class="flex-1 flex flex-col px-3 pb-3 pt-1 overflow-hidden ${dailyAnim}">
           ${state.mobileDailyTab === 'schedule' ? schedulePaneHtml : notePaneHtml}
         </div>
       `;
     } else {
+      const desktopDailyAnim = rawSheetAnim === 'none' ? '' : (sheetAnimClass || 'anim-fade-in');
       sheetBodyHtml = `
-        <div data-daily-expand-root="1" class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 p-5 pt-2 overflow-hidden anim-fade-in">
+        <div data-daily-expand-root="1" class="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 p-5 pt-2 overflow-hidden ${desktopDailyAnim}">
           ${schedulePaneHtml}
           ${notePaneHtml}
         </div>

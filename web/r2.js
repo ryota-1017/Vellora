@@ -14,7 +14,9 @@ function calcAttendanceRate(course) {
 function renderUniversityBody(isPortrait) {
   TODAY_STR = getTodayStr();
   let sheetBodyHtml = '';
-  const uniAnimClass = consumeSheetAnim();
+  const rawUniAnim = consumeSheetAnim();
+  const uniAnimClass = rawUniAnim === 'none' ? '' : rawUniAnim;
+  const uniDayAnim = consumeUniDayAnim();
   const deadlineItems = state.items
     .filter(it => it.category === 'deadline' && (state.showCompletedDeadlines || !state.completedItemIds.includes(it.id)))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -90,7 +92,7 @@ function renderUniversityBody(isPortrait) {
         </button>
       `).join('')}
     </div>
-    <div class="flex-1 overflow-y-auto space-y-2 pr-0.5 pb-20">
+    <div class="flex-1 overflow-y-auto space-y-2 pr-0.5 pb-20 ${uniDayAnim}">
       ${visiblePeriods.map(pObj => {
         const course = state.courses.find(c => c.dayOfWeek === mobileDayIdx && c.period === pObj.period);
         const rate = course ? calcAttendanceRate(course) : null;
