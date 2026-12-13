@@ -167,6 +167,8 @@ function renderModalHtml() {
     const rate = course ? calcAttendanceRate(course) : null;
 
     const updatedStatKey = consumeUpdatedStatKey();
+    const updatedStatDir = consumeUpdatedStatDir();
+    const shookStatKey = consumeShookStatKey();
     modalHtml = `
       <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
         <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop">
@@ -248,7 +250,11 @@ function renderModalHtml() {
                 ].map(cnt => `
                   <div class="p-3.5 rounded-2xl bg-[#EFECE6] shadow-inner flex flex-col items-center">
                     <span class="text-xs font-semibold text-[#38322D]">${cnt.label}</span>
-                    <span class="text-xl font-bold my-1 ${cnt.color} ${updatedStatKey === `${course.id}:${cnt.key}` ? 'anim-num-pop' : ''}">${course[cnt.key]}</span>
+                    <span class="text-xl font-bold my-1 ${cnt.color} ${
+                      updatedStatKey === `${course.id}:${cnt.key}`
+                        ? (updatedStatDir === 'down' ? 'anim-tick-down' : 'anim-tick-up')
+                        : (shookStatKey === `${course.id}:${cnt.key}` ? 'anim-shake' : '')
+                    }">${course[cnt.key]}</span>
                     <div class="flex items-center gap-2">
                       <button type="button" onclick="updateCourseStat('${escapeHtml(course.id)}', '${cnt.key}', -1)" title="減らす" class="w-7 h-7 rounded-full pill-thumb flex items-center justify-center">${ICONS.remove}</button>
                       <button type="button" onclick="updateCourseStat('${escapeHtml(course.id)}', '${cnt.key}', 1)" title="増やす" class="w-7 h-7 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-sm flex items-center justify-center">${ICONS.add_sm}</button>
@@ -353,11 +359,11 @@ function renderModalHtml() {
             <div>
               <div class="font-semibold text-[#38322D] mb-1.5">外観テーマ</div>
               <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
-                <button type="button" onclick="setTheme('light')"
+                <button type="button" onclick="setTheme('light', event)"
                   class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme !== 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
                   ライト
                 </button>
-                <button type="button" onclick="setTheme('dark')"
+                <button type="button" onclick="setTheme('dark', event)"
                   class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme === 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
                   ダーク
                 </button>
@@ -394,11 +400,16 @@ function renderModalHtml() {
 
             <div class="pt-2 border-t grid-hairline">
               <div class="font-semibold text-[#38322D] mb-2">リマインダー通知・端末管理</div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="toggleNotifications()"
-                  class="px-3 py-2 rounded-2xl text-[11px] font-semibold transition ${state.notificationsEnabled ? 'bg-[#E5EFE8] text-[#244E32]' : 'pill-thumb text-[#38322D]'}">
-                  ${state.notificationsEnabled ? '予定15分前通知: ON' : '予定15分前通知: OFF'}
-                </button>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+                  <div>
+                    <div class="font-semibold text-[#231F1C]">予定15分前リマインダー通知</div>
+                    <div class="text-[10px] text-[#47413B]">開始15分前にOS通知でお知らせ</div>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${state.notificationsEnabled ? 'true' : 'false'}" data-checked="${state.notificationsEnabled ? 'true' : 'false'}" onclick="toggleNotifications()" class="vellora-toggle" title="通知ON/OFF切替">
+                    <span class="vellora-toggle-thumb"></span>
+                  </button>
+                </div>
                 <button type="button" onclick="wipeLocalDeviceData()"
                   class="px-3 py-2 rounded-2xl bg-[#F9E4E2] hover:bg-[#F3D5D2] text-[#8C2D25] text-[11px] font-semibold transition">
                   端末データを消去してログアウト
@@ -548,13 +559,20 @@ function renderModalHtml() {
     if (it) {
       const st = CATEGORY_STYLES[it.category] || CATEGORY_STYLES.personal;
       const formattedMemo = formatMemoText(it.memo);
+      const isBday = typeof isBirthdayItem === 'function' && isBirthdayItem(it);
       modalHtml = `
         <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-          <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[84vh]">
+          <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[84vh] ${isBday ? 'birthday-card' : ''}">
             <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0 gap-2">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${st.bg} ${st.text}">
-                ${st.label}
-              </span>
+              ${isBday ? `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold birthday-badge">
+                  <span>🎂</span><span>Special Day ・ 誕生日</span>
+                </span>
+              ` : `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${st.bg} ${st.text}">
+                  ${st.label}
+                </span>
+              `}
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="openEditItemModal('${escapeHtml(it.id)}')" title="編集" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition">${ICONS.edit}</button>
                 <button type="button" onclick="deleteItem('${escapeHtml(it.id)}'); closeModal(true);" title="削除" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#B83B2E] transition">${ICONS.delete}</button>
@@ -562,6 +580,18 @@ function renderModalHtml() {
               </div>
             </div>
             <div class="mt-4 flex-1 overflow-y-auto space-y-4 pr-1">
+              ${isBday ? `
+                <div class="p-3 rounded-2xl birthday-chip flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-lg leading-none birthday-cake-icon">🎂</span>
+                    <div>
+                      <div class="text-xs font-bold">お誕生日おめでとうございます！</div>
+                      <div class="text-[10px] opacity-80">特別な1日の予定</div>
+                    </div>
+                  </div>
+                  <button type="button" onclick="triggerConfettiBurst()" class="px-2.5 py-1 rounded-full bg-white/80 text-[#8E2543] text-[10px] font-bold shadow-xs hover:scale-105 transition">🎉 お祝い</button>
+                </div>
+              ` : ''}
               <div>
                 <h3 class="text-lg font-bold text-[#231F1C] leading-snug">${escapeHtml(it.title)}</h3>
                 <div class="text-xs font-medium text-[#38322D] mt-1.5">
