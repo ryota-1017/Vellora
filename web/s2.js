@@ -1586,28 +1586,66 @@ window.openCardContextMenu = (itemId, clientX, clientY, evt) => {
   const menu = document.createElement('div');
   menu.id = 'vellora-context-menu';
   menu.className = 'vellora-context-menu';
-  const menuW = 188;
-  const menuH = 166;
-  const left = Math.max(10, Math.min(window.innerWidth - menuW - 10, clientX - menuW / 2));
-  const top = Math.max(10, Math.min(window.innerHeight - menuH - 10, clientY - 16));
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
+  menu.setAttribute('role', 'menu');
+  menu.style.visibility = 'hidden';
 
   const escId = escapeHtml(it.id);
   menu.innerHTML = `
     <div class="px-2.5 py-1.5 text-[11px] font-bold text-[#47413B] truncate border-b grid-hairline mb-1">${escapeHtml(it.title)}</div>
-    <button type="button" onclick="closeContextMenu(); openItemDetail('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
+    <button type="button" role="menuitem" onclick="closeContextMenu(); openItemDetail('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
       ${ICONS.event}<span>詳細を見る</span>
     </button>
-    <button type="button" onclick="closeContextMenu(); openEditItemModal('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
+    <button type="button" role="menuitem" onclick="closeContextMenu(); openEditItemModal('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
       ${ICONS.edit}<span>予定を編集</span>
     </button>
-    <button type="button" onclick="closeContextMenu(); deleteItem('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#B83B2E] hover:bg-[#F9E4E2]/70 flex items-center gap-2 transition">
+    <button type="button" role="menuitem" onclick="closeContextMenu(); deleteItem('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#B83B2E] hover:bg-[#F9E4E2]/70 flex items-center gap-2 transition">
       ${ICONS.delete}<span>削除（ゴミ箱へ）</span>
     </button>
   `;
   backdrop.appendChild(menu);
   document.body.appendChild(backdrop);
+
+  // Floating-UI-style viewport-aware clamping & auto-flip
+  const menuW = menu.offsetWidth || 188;
+  const menuH = menu.offsetHeight || 166;
+  const margin = 12;
+  const preferLeft = clientX - menuW / 2;
+  const left = Math.max(margin, Math.min(window.innerWidth - menuW - margin, preferLeft));
+  const fitsBelow = (clientY + 12 + menuH) <= (window.innerHeight - margin);
+  const top = fitsBelow
+    ? Math.max(margin, clientY + 12)
+    : Math.max(margin, clientY - menuH - 12);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.visibility = '';
+};
+
+// cmdk Command Palette keyboard navigation
+let _cmdkActiveIdx = 0;
+window.resetCmdkIndex = () => { _cmdkActiveIdx = 0; };
+window.handleCmdkKeydown = (e) => {
+  const container = document.getElementById('search-results-container');
+  if (!container) return;
+  const items = Array.from(container.querySelectorAll('[data-cmdk-item="1"]'));
+  if (items.length === 0) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    _cmdkActiveIdx = (_cmdkActiveIdx + 1) % items.length;
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    _cmdkActiveIdx = (_cmdkActiveIdx - 1 + items.length) % items.length;
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    const target = items[_cmdkActiveIdx] || items[0];
+    if (target) target.click();
+    return;
+  } else {
+    return;
+  }
+  items.forEach((el, i) => el.classList.toggle('cmdk-item-active', i === _cmdkActiveIdx));
+  if (items[_cmdkActiveIdx] && typeof items[_cmdkActiveIdx].scrollIntoView === 'function') {
+    items[_cmdkActiveIdx].scrollIntoView({ block: 'nearest' });
+  }
 };
 
 // Pull-to-Refresh on Mobile Calendar / Agenda
