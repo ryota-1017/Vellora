@@ -4,8 +4,43 @@
 
 function renderSearchResultsHtml() {
   const q = (state.searchQuery || '').trim().toLowerCase();
+
+  const quickCommands = [
+    { label: '新規スケジュール追加', hint: 'N', icon: ICONS.add_sm, action: "closeModal(true); openModal('add');" },
+    { label: 'ホームに戻る', hint: 'H', icon: ICONS.home, action: "goHome();" },
+    { label: '今日へ移動', hint: 'T', icon: ICONS.today, action: "closeModal(true); jumpToToday();" },
+    { label: state.appMode === 'calendar' ? '大学モードへ切替' : 'カレンダーモードへ切替', hint: 'Mode', icon: state.appMode === 'calendar' ? ICONS.school : ICONS.calendar_month, action: `closeModal(true); setAppMode('${state.appMode === 'calendar' ? 'university' : 'calendar'}');` },
+    { label: state.theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替', hint: 'Theme', icon: ICONS.auto_awesome, action: `closeModal(true); setTheme('${state.theme === 'dark' ? 'light' : 'dark'}', event);` },
+    { label: 'Googleドライブと同期', hint: 'Sync', icon: ICONS.sync, action: "closeModal(true); handleSyncClick();" },
+    { label: '設定を開く', hint: 'Settings', icon: ICONS.tune, action: "closeModal(true); openModal('settings');" }
+  ];
+
+  const matchedCmds = q
+    ? quickCommands.filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q))
+    : quickCommands;
+
+  let itemIdx = 0;
+  const cmdHtml = matchedCmds.length > 0 ? `
+    <div class="space-y-1">
+      <div class="text-[11px] font-bold text-[#47413B] px-1">クイックコマンド</div>
+      ${matchedCmds.map(c => {
+        const activeCls = itemIdx === 0 ? 'cmdk-item-active' : '';
+        itemIdx++;
+        return `
+          <button type="button" data-cmdk-item="1" onclick="${c.action}" class="w-full text-left px-3 py-2 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition flex items-center justify-between gap-2 ${activeCls}">
+            <span class="flex items-center gap-2 text-xs font-semibold text-[#231F1C] truncate">
+              <span class="text-[#47413B] shrink-0">${c.icon}</span>
+              <span class="truncate">${escapeHtml(c.label)}</span>
+            </span>
+            <span class="kbd-hint shrink-0">${escapeHtml(c.hint)}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  ` : '';
+
   if (!q) {
-    return '<div class="text-xs text-[#59524A] py-8 text-center">キーワードを入力すると予定・Daily Note から横断検索します</div>';
+    return cmdHtml + '<div class="text-[11px] text-[#59524A] pt-3 text-center">キーワードを入力すると予定・Daily Note からも横断検索できます</div>';
   }
 
   const matchedItems = state.items.filter(it =>
@@ -19,17 +54,19 @@ function renderSearchResultsHtml() {
     .sort((a, b) => b[0].localeCompare(a[0]))
     .slice(0, 12);
 
-  if (matchedItems.length === 0 && matchedNotes.length === 0) {
-    return '<div class="text-xs text-[#59524A] py-8 text-center">一致する予定やノートが見つかりませんでした</div>';
+  if (matchedCmds.length === 0 && matchedItems.length === 0 && matchedNotes.length === 0) {
+    return '<div class="text-xs text-[#59524A] py-8 text-center">一致するコマンド・予定・ノートが見つかりませんでした</div>';
   }
 
   const itemsHtml = matchedItems.length > 0 ? `
-    <div class="space-y-1.5">
+    <div class="space-y-1.5 ${matchedCmds.length > 0 ? 'pt-2.5 border-t grid-hairline' : ''}">
       <div class="text-[11px] font-bold text-[#47413B] px-1">予定（${matchedItems.length}件）</div>
       ${matchedItems.map(it => {
         const st = CATEGORY_STYLES[it.category] || CATEGORY_STYLES.personal;
+        const activeCls = itemIdx === 0 ? 'cmdk-item-active' : '';
+        itemIdx++;
         return `
-          <button type="button" onclick="selectDate('${escapeHtml(it.date)}'); openItemDetail('${escapeHtml(it.id)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition flex items-center justify-between gap-2">
+          <button type="button" data-cmdk-item="1" onclick="selectDate('${escapeHtml(it.date)}'); openItemDetail('${escapeHtml(it.id)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition flex items-center justify-between gap-2 ${activeCls}">
             <div class="min-w-0">
               <div class="text-xs font-bold text-[#231F1C] truncate">${escapeHtml(it.title)}</div>
               <div class="text-[11px] text-[#47413B] mt-0.5">${escapeHtml(it.date)} ${escapeHtml(it.startTime) || '終日'}${it.location ? ` ・ ${escapeHtml(it.location)}` : ''}</div>
@@ -42,12 +79,14 @@ function renderSearchResultsHtml() {
   ` : '';
 
   const notesHtml = matchedNotes.length > 0 ? `
-    <div class="space-y-1.5 ${matchedItems.length > 0 ? 'pt-3 border-t grid-hairline' : ''}">
+    <div class="space-y-1.5 ${(matchedCmds.length > 0 || matchedItems.length > 0) ? 'pt-2.5 border-t grid-hairline' : ''}">
       <div class="text-[11px] font-bold text-[#47413B] px-1">Daily Note（${matchedNotes.length}件）</div>
       ${matchedNotes.map(([dStr, text]) => {
         const snippet = text.replace(/\s+/g, ' ').trim().slice(0, 70);
+        const activeCls = itemIdx === 0 ? 'cmdk-item-active' : '';
+        itemIdx++;
         return `
-          <button type="button" onclick="closeModal(true); state.mobileDailyTab='note'; selectDate('${escapeHtml(dStr)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition">
+          <button type="button" data-cmdk-item="1" onclick="closeModal(true); state.mobileDailyTab='note'; selectDate('${escapeHtml(dStr)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition ${activeCls}">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-[#231F1C]">${escapeHtml(dStr.replace(/-/g, '.'))}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#47413B]">ノート</span>
@@ -59,10 +98,11 @@ function renderSearchResultsHtml() {
     </div>
   ` : '';
 
-  return itemsHtml + notesHtml;
+  return cmdHtml + itemsHtml + notesHtml;
 }
 
 window.updateSearchResultsDom = () => {
+  if (typeof resetCmdkIndex === 'function') resetCmdkIndex();
   const container = document.getElementById('search-results-container');
   if (container) {
     container.innerHTML = renderSearchResultsHtml();
@@ -489,15 +529,19 @@ function renderModalHtml() {
       </div>
     `;
   } else if (state.modal === 'search') {
+    if (typeof resetCmdkIndex === 'function') resetCmdkIndex();
     modalHtml = `
       <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[80vh]">
+        <div role="dialog" aria-modal="true" aria-label="コマンド・検索パレット" class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[82vh]">
           <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
-            <h3 class="text-base font-bold text-[#231F1C]">予定・ノート検索</h3>
-            <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-[#231F1C]">コマンド・検索</h3>
+              <span class="kbd-hint hidden sm:inline-flex">↑↓ 選択 ・ Enter 実行</span>
+            </div>
+            <button type="button" onclick="closeModal()" title="閉じる" aria-label="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
           </div>
           <div class="mt-3 shrink-0">
-            <input id="vellora-search-input" type="text" value="${escapeHtml(state.searchQuery || '')}" oninput="setSearchQuery(this.value)" placeholder="授業名・レポート・ノート内容を入力..."
+            <input id="vellora-search-input" type="text" value="${escapeHtml(state.searchQuery || '')}" oninput="setSearchQuery(this.value)" onkeydown="handleCmdkKeydown(event)" placeholder="コマンド・予定・ノートを検索..." aria-label="コマンド・予定・ノートを検索"
               class="w-full px-4 py-2.5 rounded-2xl bg-[#EFECE6] shadow-inner text-sm text-[#231F1C] focus:outline-none focus:ring-2 focus:ring-[#38322D]" />
           </div>
           <div id="search-results-container" class="mt-3 flex-1 overflow-y-auto space-y-2 pr-1">
