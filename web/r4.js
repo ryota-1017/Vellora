@@ -189,12 +189,12 @@ function render() {
       </header>
 
       ${mobileMonthStripHtml}
-      ${sheetBodyHtml}
+      <main class="flex-1 min-h-0 flex flex-col overflow-hidden">${sheetBodyHtml}</main>
 
       ${(() => {
         if (state.aiBannerMessage) {
           return `
-            <div data-toast-type="banner" ontouchstart="onToastTouchStart(event)" ontouchmove="onToastTouchMove(event, this)" ontouchend="onToastTouchEnd(event, this)" class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop overflow-hidden">
+            <div role="status" aria-live="polite" data-toast-type="banner" ontouchstart="onToastTouchStart(event)" ontouchmove="onToastTouchMove(event, this)" ontouchend="onToastTouchEnd(event, this)" class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop overflow-hidden">
               <span class="text-[#D4A853] shrink-0">${ICONS.auto_awesome}</span>
               <span class="truncate">${escapeHtml(state.aiBannerMessage)}</span>
               ${state.undoTrashId ? `<button type="button" onclick="restoreTrashedItem('${escapeHtml(state.undoTrashId)}')" class="vellora-toast-btn px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition">元に戻す</button>` : ''}

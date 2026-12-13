@@ -172,6 +172,34 @@ function renderUniversityBody(isPortrait) {
 
   const deadlinesPaneHtml = `
     <section class="${isPortrait ? 'p-3.5 rounded-[24px] flex-1' : 'p-5 rounded-[28px]'} flex flex-col gap-4 overflow-y-auto soft-card-3d pb-20">
+      ${state.courses.length > 0 ? (() => {
+        const ringRate = overallRate !== null ? overallRate : 100;
+        const r = 20;
+        const circ = +(2 * Math.PI * r).toFixed(1);
+        const offset = +(circ * (1 - ringRate / 100)).toFixed(1);
+        const strokeColor = ringRate < 75 ? '#C94035' : ringRate < 85 ? '#D4A853' : '#366B47';
+        const totalAbs = state.courses.reduce((a, c) => a + (Number(c.absent) || 0), 0);
+        return `
+          <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] shadow-sm flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <svg viewBox="0 0 48 48" width="48" height="48" class="shrink-0 -rotate-90" role="img" aria-label="総合出席率 ${overallRate !== null ? overallRate + '%' : '未記録'}">
+                <circle cx="24" cy="24" r="${r}" fill="none" stroke="rgba(29,29,31,0.1)" stroke-width="5" />
+                <circle cx="24" cy="24" r="${r}" fill="none" stroke="${strokeColor}" stroke-width="5" stroke-linecap="round"
+                  class="vellora-ring-progress" style="--ring-circ:${circ};--ring-offset:${offset};" />
+              </svg>
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold text-[#47413B]">総合出席率</div>
+                <div class="text-lg font-bold leading-tight text-[#231F1C]">${overallRate !== null ? `${overallRate}%` : '—'}</div>
+                <div class="text-[10px] text-[#59524A]">出席 ${totalAtt}回 ・ 欠席 ${totalAbs}回</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-bold text-[#231F1C]">${state.courses.length} コマ</div>
+              <div class="text-[11px] font-semibold text-[#47413B]">計 ${totalCredits} 単位</div>
+            </div>
+          </div>
+        `;
+      })() : ''}
       <div class="flex-1 flex flex-col">
         <div class="flex items-center justify-between pb-3 mb-2 border-b grid-hairline">
           <h3 class="text-base font-bold text-[#231F1C]">課題・レポート締切</h3>
