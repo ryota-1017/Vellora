@@ -798,6 +798,16 @@ button, .day-tile, .soft-card-3d, .pill-thumb {
 button:active, .day-tile:active {
   transform: scale(0.97);
 }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--v-accent-warm);
+  outline-offset: 2px;
+}
+
+/* Atmospheric Glass Specular Depth */
+.vellora-toast, .vellora-context-menu, .m3-fab-light {
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
