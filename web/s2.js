@@ -82,6 +82,7 @@ const state = {
   customCategoryRules: [],
   searchQuery: '',
   aiBannerMessage: null,
+  undoTrashId: null,
   aiLoading: false,
   uniAiAdvice: null,
   timetableDebugInfo: { included: [], skipped: [], rangeStart: '', rangeEnd: '' },
@@ -143,6 +144,12 @@ function getCalendarWeeks(year, month) {
   return weeks;
 }
 
+function isBirthdayItem(it) {
+  if (!it) return false;
+  const text = `${it.title || ''} ${it.memo || ''}`;
+  return /誕生日|バースデー|birthday|bday|🎂|🎉|happy\s*birthday|生誕/i.test(text);
+}
+
 function buildMiniMonthHtml(year, month, delta) {
   const mIndex = ((month - 1) % 12 + 12) % 12;
   const actualYear = month < 1 ? year - 1 : month > 12 ? year + 1 : year;
@@ -156,20 +163,20 @@ function buildMiniMonthHtml(year, month, delta) {
   const dirLabel = delta < 0 ? '前の月へ' : '次の月へ';
 
   return `
-    <div onclick="event.stopPropagation(); shiftMonth(${delta})" title="${dirLabel}（${actualYear}年${actualMonth}月）" class="text-xs select-none cursor-pointer rounded-xl p-1 -m-1 hover:bg-[#EFEAE1]/55 transition">
-      <div class="flex items-baseline gap-1 border-b border-[#D6D0C6] pb-0.5 mb-1">
-        <span class="font-bold text-[#231F1C]">${actualMonth}</span>
-        <span class="text-[#6E665E]">${MONTH_NAMES_EN[mIndex]}</span>
+    <div onclick="event.stopPropagation(); shiftMonth(${delta})" title="${dirLabel}（${actualYear}年${actualMonth}月）" class="flex flex-col justify-center min-h-0 text-[10px] leading-none select-none cursor-pointer rounded-xl px-1 py-0.5 hover:bg-[#EFEAE1]/55 transition">
+      <div class="flex items-baseline gap-1 border-b border-[#D6D0C6] pb-0.5 mb-0.5 shrink-0">
+        <span class="text-[11px] font-bold text-[#231F1C]">${actualMonth}</span>
+        <span class="text-[10px] text-[#6E665E] truncate">${MONTH_NAMES_EN[mIndex]}</span>
       </div>
-      <div class="grid grid-cols-7 gap-x-1 gap-y-0.5 text-center leading-tight">
+      <div class="grid grid-cols-7 gap-x-0.5 gap-y-[1px] text-center leading-[1.22]">
         ${['月', '火', '水', '木', '金', '土', '日'].map((w, i) => `
-          <span class="text-[#8C847A] ${i === 5 ? 'text-[#2B5B84]' : i === 6 ? 'text-[#B83B2E]' : ''}">${w}</span>
+          <span class="text-[9px] text-[#8C847A] ${i === 5 ? 'text-[#2B5B84]' : i === 6 ? 'text-[#B83B2E]' : ''}">${w}</span>
         `).join('')}
         ${cells.map((d, idx) => {
           const col = idx % 7;
           const color = col === 5 ? 'text-[#2B5B84]' : col === 6 ? 'text-[#B83B2E]' : 'text-[#4A443E]';
           if (!d) return `<span class="${color}"></span>`;
-          return `<button type="button" onclick="event.stopPropagation(); openCalendarDate(${actualYear}, ${actualMonth}, ${d})" title="${actualYear}/${actualMonth}/${d} を開く" class="${color} rounded hover:bg-[#231F1C] hover:text-white transition font-medium leading-tight">${d}</button>`;
+          return `<button type="button" onclick="event.stopPropagation(); openCalendarDate(${actualYear}, ${actualMonth}, ${d})" title="${actualYear}/${actualMonth}/${d} を開く" class="${color} text-[10px] py-[0.5px] rounded hover:bg-[#231F1C] hover:text-white transition font-medium leading-[1.15]">${d}</button>`;
         }).join('')}
       </div>
     </div>
@@ -473,6 +480,8 @@ let _pendingExpandRect = null;
 let _justJumpedToToday = false;
 let _justCompletedTaskId = null;
 let _justUpdatedStatKey = null;
+let _justUpdatedStatDir = 'up';
+let _justShookStatKey = null;
 let _animateCardsNextRender = true;
 let _revealHiddenOnPullUp = false;
 
@@ -483,6 +492,8 @@ function consumeExpandRect() { const r = _pendingExpandRect; _pendingExpandRect 
 function consumeTodayHighlight() { const v = _justJumpedToToday; _justJumpedToToday = false; return v; }
 function consumeJustCompletedTask() { const id = _justCompletedTaskId; _justCompletedTaskId = null; return id; }
 function consumeUpdatedStatKey() { const k = _justUpdatedStatKey; _justUpdatedStatKey = null; return k; }
+function consumeUpdatedStatDir() { const d = _justUpdatedStatDir; _justUpdatedStatDir = 'up'; return d; }
+function consumeShookStatKey() { const k = _justShookStatKey; _justShookStatKey = null; return k; }
 function consumeAnimateCards() { const v = _animateCardsNextRender; _animateCardsNextRender = false; return v; }
 function consumeRevealHiddenOnPullUp() { const v = _revealHiddenOnPullUp; _revealHiddenOnPullUp = false; return v; }
 
@@ -599,6 +610,12 @@ window.onDailyTouchMove = (e) => {
     el.style.willChange = 'transform, opacity';
     el.style.transform = `translateY(${Math.min(dy * 0.88, 280)}px) scale(${Math.max(0.94, 1 - dy * 0.00022)})`;
     el.style.opacity = String(Math.max(0.42, 1 - dy / 360));
+  } else if (dy < -6) {
+    // Rubber-band resistance when pulling past top
+    const damped = -Math.min(26, Math.abs(dy) / (1 + Math.abs(dy) * 0.025));
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${damped}px)`;
+    el.style.opacity = '1';
   } else {
     el.style.transform = '';
     el.style.opacity = '';
@@ -634,12 +651,32 @@ function syncThemeMeta(theme) {
   if (meta) meta.setAttribute('content', isDark ? '#0E0E10' : '#EBE7DF');
 }
 
-window.setTheme = (mode) => {
-  state.theme = mode === 'dark' ? 'dark' : 'light';
-  localStorage.setItem(THEME_STORAGE, state.theme);
-  localStorage.setItem(LEGACY_THEME_STORAGE, state.theme);
-  syncThemeMeta(state.theme);
-  render();
+window.setTheme = (mode, evt) => {
+  const nextTheme = mode === 'dark' ? 'dark' : 'light';
+  const applyTheme = () => {
+    state.theme = nextTheme;
+    localStorage.setItem(THEME_STORAGE, state.theme);
+    localStorage.setItem(LEGACY_THEME_STORAGE, state.theme);
+    syncThemeMeta(state.theme);
+    render();
+  };
+  const reduced = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduced && typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && state.theme !== nextTheme) {
+    const x = evt && typeof evt.clientX === 'number' ? evt.clientX : window.innerWidth / 2;
+    const y = evt && typeof evt.clientY === 'number' ? evt.clientY : window.innerHeight / 2;
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    try {
+      const transition = document.startViewTransition(() => { applyTheme(); });
+      transition.ready.then(() => {
+        document.documentElement.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] },
+          { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+      }).catch(() => {});
+      return;
+    } catch (e) {}
+  }
+  applyTheme();
 };
 
 // Mobile bottom sheet pull-up gesture
@@ -773,6 +810,11 @@ window.onBoundaryTouchMove = (e, activeDay) => {
     if (dy <= -autoThreshold && activeDay) {
       launchSheetToFull(activeDay);
     }
+  } else if (dy > 8 && !_boundaryDragging && sheet) {
+    // Rubber-band downward resistance on bottom sheet
+    const damped = Math.min(28, dy / (1 + dy * 0.028));
+    sheet.style.transition = 'none';
+    sheet.style.transform = `translateY(${damped}px)`;
   }
 };
 
@@ -800,6 +842,15 @@ window.onBoundaryTouchEnd = (e, activeDay) => {
     setTimeout(() => {
       if (!_boundaryActive && !_boundaryLaunched) resetBoundarySheetStyle(sheet, cal);
     }, 290);
+  } else if (sheet && sheet.style.transform) {
+    sheet.style.transition = 'transform 0.32s cubic-bezier(0.34, 1.45, 0.64, 1)';
+    sheet.style.transform = 'translateY(0px)';
+    setTimeout(() => {
+      if (!_boundaryActive && !_boundaryLaunched && sheet) {
+        sheet.style.transition = '';
+        sheet.style.transform = '';
+      }
+    }, 330);
   }
 };
 
@@ -1042,6 +1093,7 @@ window.closeModal = (immediate = false) => {
 
 function dismissToastElement() {
   state.aiBannerMessage = null;
+  state.undoTrashId = null;
   _lastToastMsg = null;
   clearTimeout(_toastTimer);
   const el = document.querySelector('.vellora-toast[data-toast-type="banner"]');
@@ -1051,6 +1103,32 @@ function dismissToastElement() {
     setTimeout(() => { if (el && el.parentNode) el.remove(); }, 200);
   }
 }
+
+let _toastTouchStartY = 0;
+window.onToastTouchStart = (e) => {
+  if (!e.touches || e.touches.length !== 1) return;
+  _toastTouchStartY = e.touches[0].clientY;
+};
+window.onToastTouchMove = (e, el) => {
+  if (!e.touches || e.touches.length !== 1 || !el) return;
+  const dy = e.touches[0].clientY - _toastTouchStartY;
+  if (dy < -4) {
+    el.style.transition = 'none';
+    el.style.transform = `translate(-50%, ${dy}px)`;
+    el.style.opacity = String(Math.max(0.25, 1 + dy / 90));
+  }
+};
+window.onToastTouchEnd = (e, el) => {
+  if (!e.changedTouches || e.changedTouches.length !== 1 || !el) return;
+  const dy = e.changedTouches[0].clientY - _toastTouchStartY;
+  if (dy < -24) {
+    dismissToastElement();
+  } else {
+    el.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.4, 0.64, 1), opacity 0.2s ease';
+    el.style.transform = 'translate(-50%, 0)';
+    el.style.opacity = '1';
+  }
+};
 
 window.closeBanner = () => { dismissToastElement(); };
 
@@ -1137,7 +1215,7 @@ let _touchIgnore = false;
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1 || state.modal) { _touchIgnore = true; return; }
   const el = e.target;
-  if (el && el.closest && el.closest('input, textarea, select, button, a, .hide-scrollbar')) {
+  if (el && el.closest && el.closest('input, textarea, select, button, a, .hide-scrollbar, .swipe-row')) {
     _touchIgnore = true;
     return;
   }
@@ -1173,6 +1251,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Escape') {
+    if (document.getElementById('vellora-context-menu')) { e.preventDefault(); closeContextMenu(); return; }
     if (state.modal) { e.preventDefault(); closeModal(); return; }
     if (state.selectedDate) { e.preventDefault(); closeDailyToHome(); return; }
     return;
@@ -1272,3 +1351,316 @@ window.selectNewCategory = (cat) => {
     btn.classList.toggle('scale-105', isMatch);
   });
 };
+
+// ==========================================================================
+// Micro-Interactions: Ripple, Shake, Like Burst, Confetti, Swipe Actions,
+// Long-Press Context Menu, Pull-to-Refresh & Collapsing Header
+// ==========================================================================
+
+function prefersReducedMotionNow() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+window.triggerShakeElement = (el) => {
+  if (!el || prefersReducedMotionNow()) return;
+  el.classList.remove('anim-shake');
+  void el.offsetWidth;
+  el.classList.add('anim-shake');
+};
+
+// Delegated tactile ripple on pointerdown
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('pointerdown', (e) => {
+    if (prefersReducedMotionNow() || e.button === 2) return;
+    const target = e.target && e.target.closest ? e.target.closest('button, .day-tile, .pill-thumb') : null;
+    if (!target || target.disabled || target.classList.contains('vellora-toggle')) return;
+    const rect = target.getBoundingClientRect();
+    if (!rect || rect.width < 12 || rect.height < 12) return;
+    const size = Math.max(rect.width, rect.height) * 1.9;
+    const span = document.createElement('span');
+    span.className = 'vellora-ripple';
+    span.style.width = `${size}px`;
+    span.style.height = `${size}px`;
+    span.style.left = `${e.clientX - rect.left - size / 2}px`;
+    span.style.top = `${e.clientY - rect.top - size / 2}px`;
+    const prevPos = target.style.position;
+    if (typeof getComputedStyle === 'function' && getComputedStyle(target).position === 'static') {
+      target.classList.add('vellora-ripple-host');
+    } else {
+      target.style.overflow = 'hidden';
+    }
+    target.appendChild(span);
+    span.addEventListener('animationend', () => {
+      if (span.parentNode) span.remove();
+      if (!prevPos) target.style.overflow = '';
+    }, { once: true });
+    setTimeout(() => { if (span.parentNode) span.remove(); }, 600);
+  }, { passive: true });
+}
+
+// Like-style particle burst on task check
+window.triggerLikeBurst = (x, y) => {
+  if (prefersReducedMotionNow() || typeof document === 'undefined' || !document.body) return;
+  const colors = ['#D4A853', '#366B47', '#C94035', '#4A86C4', '#E6B85C'];
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('span');
+    p.className = 'vellora-particle';
+    const angle = (Math.PI * 2 * i) / 8 + (Math.random() * 0.35 - 0.17);
+    const dist = 20 + Math.random() * 18;
+    const size = 4 + Math.random() * 3;
+    p.style.left = `${x}px`;
+    p.style.top = `${y}px`;
+    p.style.width = `${size}px`;
+    p.style.height = `${size}px`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+    p.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+    p.style.setProperty('--rot', `${Math.round(Math.random() * 180)}deg`);
+    p.style.setProperty('--dur', '0.52s');
+    document.body.appendChild(p);
+    setTimeout(() => { if (p.parentNode) p.remove(); }, 580);
+  }
+};
+
+// Warm micro-confetti when all deadlines are completed
+window.triggerConfettiBurst = () => {
+  if (prefersReducedMotionNow() || typeof document === 'undefined' || !document.body) return;
+  const colors = ['#D4A853', '#366B47', '#C94035', '#4A86C4', '#8A7C66', '#E8C476'];
+  const cx = window.innerWidth / 2;
+  const cy = Math.min(window.innerHeight * 0.32, 240);
+  for (let i = 0; i < 24; i++) {
+    const p = document.createElement('span');
+    p.className = 'vellora-particle';
+    const angle = -Math.PI + Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 130;
+    const w = 5 + Math.random() * 5;
+    const h = 4 + Math.random() * 4;
+    p.style.left = `${cx}px`;
+    p.style.top = `${cy}px`;
+    p.style.width = `${w}px`;
+    p.style.height = `${h}px`;
+    p.style.borderRadius = i % 2 === 0 ? '2px' : '9999px';
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+    p.style.setProperty('--ty', `${Math.sin(angle) * dist + 70}px`);
+    p.style.setProperty('--rot', `${Math.round(Math.random() * 540 - 270)}deg`);
+    p.style.setProperty('--dur', `${(0.75 + Math.random() * 0.45).toFixed(2)}s`);
+    document.body.appendChild(p);
+    setTimeout(() => { if (p.parentNode) p.remove(); }, 1250);
+  }
+};
+
+// Swipe Actions & Long-Press Context Menu on Schedule Cards
+let _swipeRowEl = null;
+let _swipeStartX = 0;
+let _swipeStartY = 0;
+let _swipeLock = null; // 'h' | 'v' | null
+let _swipeMoved = false;
+let _longPressTimer = null;
+let _suppressNextCardClick = false;
+
+window.closeAllSwipeRows = (exceptEl = null) => {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('.swipe-row.swipe-revealed').forEach(row => {
+    if (row === exceptEl) return;
+    row.classList.remove('swipe-revealed');
+    const content = row.querySelector('.swipe-row-content');
+    if (content) content.style.transform = 'translateX(0px)';
+  });
+};
+
+window.onCardTouchStart = (e, itemId) => {
+  if (!e.touches || e.touches.length !== 1) return;
+  const row = e.currentTarget;
+  _swipeRowEl = row;
+  _swipeStartX = e.touches[0].clientX;
+  _swipeStartY = e.touches[0].clientY;
+  _swipeLock = null;
+  _swipeMoved = false;
+  clearTimeout(_longPressTimer);
+  const tx = _swipeStartX;
+  const ty = _swipeStartY;
+  _longPressTimer = setTimeout(() => {
+    if (!_swipeMoved && !state.modal) {
+      _suppressNextCardClick = true;
+      window.openCardContextMenu(itemId, tx, ty);
+      setTimeout(() => { _suppressNextCardClick = false; }, 350);
+    }
+  }, 460);
+};
+
+window.onCardTouchMove = (e) => {
+  if (!_swipeRowEl || !e.touches || e.touches.length !== 1) return;
+  const dx = e.touches[0].clientX - _swipeStartX;
+  const dy = e.touches[0].clientY - _swipeStartY;
+  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+    _swipeMoved = true;
+    clearTimeout(_longPressTimer);
+  }
+  if (!_swipeLock) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      _swipeLock = 'h';
+      window.closeAllSwipeRows(_swipeRowEl);
+      _swipeRowEl.classList.add('swipe-dragging');
+    } else if (Math.abs(dy) > 10) {
+      _swipeLock = 'v';
+    }
+  }
+  if (_swipeLock === 'h') {
+    if (e.cancelable) e.preventDefault();
+    const content = _swipeRowEl.querySelector('.swipe-row-content');
+    if (!content) return;
+    const isAlreadyOpen = _swipeRowEl.classList.contains('swipe-revealed');
+    const base = isAlreadyOpen ? -104 : 0;
+    let nextX = base + dx;
+    if (nextX > 0) nextX = nextX * 0.22; // rubber band right
+    if (nextX < -104) nextX = -104 + (nextX + 104) * 0.25; // rubber band left
+    content.style.transform = `translateX(${nextX}px)`;
+  }
+};
+
+window.onCardTouchEnd = (e) => {
+  clearTimeout(_longPressTimer);
+  if (!_swipeRowEl) return;
+  const row = _swipeRowEl;
+  _swipeRowEl = null;
+  if (_swipeLock === 'h') {
+    row.classList.remove('swipe-dragging');
+    const dx = e.changedTouches && e.changedTouches[0] ? (e.changedTouches[0].clientX - _swipeStartX) : 0;
+    const content = row.querySelector('.swipe-row-content');
+    const isAlreadyOpen = row.classList.contains('swipe-revealed');
+    const shouldOpen = isAlreadyOpen ? dx < 32 : dx < -42;
+    row.classList.toggle('swipe-revealed', shouldOpen);
+    if (content) content.style.transform = shouldOpen ? 'translateX(-104px)' : 'translateX(0px)';
+    _suppressNextCardClick = true;
+    setTimeout(() => { _suppressNextCardClick = false; }, 220);
+  }
+  _swipeLock = null;
+};
+
+window.handleScheduleCardClick = (itemId) => {
+  if (_suppressNextCardClick) return;
+  if (document.querySelector('.swipe-row.swipe-revealed')) {
+    window.closeAllSwipeRows();
+    return;
+  }
+  window.openItemDetail(itemId);
+};
+
+window.closeContextMenu = () => {
+  const bg = document.getElementById('vellora-context-backdrop');
+  if (bg) bg.remove();
+};
+
+window.openCardContextMenu = (itemId, clientX, clientY, evt) => {
+  if (evt && evt.preventDefault) evt.preventDefault();
+  window.closeContextMenu();
+  const it = state.items.find(x => x.id === itemId);
+  if (!it || typeof document === 'undefined' || !document.body) return;
+  const backdrop = document.createElement('div');
+  backdrop.id = 'vellora-context-backdrop';
+  backdrop.className = 'fixed inset-0 z-[85]';
+  backdrop.onclick = (e) => { if (e.target === backdrop) window.closeContextMenu(); };
+
+  const menu = document.createElement('div');
+  menu.id = 'vellora-context-menu';
+  menu.className = 'vellora-context-menu';
+  const menuW = 188;
+  const menuH = 166;
+  const left = Math.max(10, Math.min(window.innerWidth - menuW - 10, clientX - menuW / 2));
+  const top = Math.max(10, Math.min(window.innerHeight - menuH - 10, clientY - 16));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+
+  const escId = escapeHtml(it.id);
+  menu.innerHTML = `
+    <div class="px-2.5 py-1.5 text-[11px] font-bold text-[#47413B] truncate border-b grid-hairline mb-1">${escapeHtml(it.title)}</div>
+    <button type="button" onclick="closeContextMenu(); openItemDetail('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
+      ${ICONS.event}<span>詳細を見る</span>
+    </button>
+    <button type="button" onclick="closeContextMenu(); openEditItemModal('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#231F1C] hover:bg-black/5 flex items-center gap-2 transition">
+      ${ICONS.edit}<span>予定を編集</span>
+    </button>
+    <button type="button" onclick="closeContextMenu(); deleteItem('${escId}')" class="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-[#B83B2E] hover:bg-[#F9E4E2]/70 flex items-center gap-2 transition">
+      ${ICONS.delete}<span>削除（ゴミ箱へ）</span>
+    </button>
+  `;
+  backdrop.appendChild(menu);
+  document.body.appendChild(backdrop);
+};
+
+// Pull-to-Refresh on Mobile Calendar / Agenda
+let _ptrStartY = 0;
+let _ptrActive = false;
+let _ptrPullDist = 0;
+
+window.onPtrTouchStart = (e) => {
+  if (!e.touches || e.touches.length !== 1 || state.modal || state.selectedDate) { _ptrActive = false; return; }
+  const scroller = e.currentTarget && e.currentTarget.querySelector ? e.currentTarget.querySelector('[data-scroll-key="agenda"]') : null;
+  if (scroller && scroller.scrollTop > 2) { _ptrActive = false; return; }
+  _ptrStartY = e.touches[0].clientY;
+  _ptrActive = true;
+  _ptrPullDist = 0;
+};
+
+window.onPtrTouchMove = (e) => {
+  if (!_ptrActive || !e.touches || e.touches.length !== 1) return;
+  const dy = e.touches[0].clientY - _ptrStartY;
+  if (dy > 12) {
+    const ind = document.getElementById('vellora-ptr-indicator');
+    _ptrPullDist = Math.min(72, (dy - 12) / (1 + (dy - 12) * 0.014));
+    if (ind) {
+      ind.classList.add('ptr-active');
+      const progress = Math.min(1, _ptrPullDist / 52);
+      ind.style.opacity = String(progress);
+      ind.style.transform = `translate(-50%, ${-34 + _ptrPullDist}px) scale(${0.75 + progress * 0.25}) rotate(${Math.round(progress * 220)}deg)`;
+    }
+  } else {
+    _ptrPullDist = 0;
+  }
+};
+
+window.onPtrTouchEnd = () => {
+  if (!_ptrActive) return;
+  _ptrActive = false;
+  const ind = document.getElementById('vellora-ptr-indicator');
+  const triggered = _ptrPullDist >= 50;
+  _ptrPullDist = 0;
+  if (ind) {
+    ind.classList.remove('ptr-active');
+    if (triggered) {
+      ind.style.opacity = '1';
+      ind.style.transform = 'translate(-50%, 10px) scale(1)';
+      ind.innerHTML = '<span class="vellora-spinner text-[#231F1C]"></span>';
+      if (state.driveAccessToken && typeof window.handleSyncClick === 'function') {
+        window.handleSyncClick();
+      } else {
+        TODAY_STR = getTodayStr();
+        state.aiBannerMessage = '最新の状態に更新しました。';
+        render();
+      }
+      setTimeout(() => {
+        const cur = document.getElementById('vellora-ptr-indicator');
+        if (cur) {
+          cur.style.opacity = '0';
+          cur.style.transform = 'translate(-50%, -44px) scale(0.8)';
+        }
+      }, 650);
+    } else {
+      ind.style.opacity = '0';
+      ind.style.transform = 'translate(-50%, -44px) scale(0.8)';
+    }
+  }
+};
+
+// Collapsing Sub-Header binder (called after render)
+function bindCollapsibleHeaders() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-scroll-key="daily-schedule"], [data-scroll-key="agenda"]').forEach(scroller => {
+    const header = scroller.previousElementSibling;
+    if (!header || !header.classList.contains('vellora-collapsible-header')) return;
+    const sync = () => header.classList.toggle('is-collapsed', scroller.scrollTop > 18);
+    sync();
+    scroller.addEventListener('scroll', sync, { passive: true });
+  });
+}
