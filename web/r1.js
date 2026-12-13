@@ -226,16 +226,10 @@ function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = fals
   }
 
   entries.sort((a, b) => a.sortMins - b.sortMins);
-  let hiddenIdx = 0;
   return entries.map((e, idx) => {
     if (animateCards) {
       const delay = Math.min(idx * 34, 204);
       return `<div class="anim-card-in" style="animation-delay:${delay}ms">${e.html}</div>`;
-    }
-    if (revealHiddenOnly && e.wasHidden) {
-      const delay = Math.min(hiddenIdx * 55, 165);
-      hiddenIdx++;
-      return `<div class="anim-hidden-reveal" style="animation-delay:${delay}ms"><div>${e.html}</div></div>`;
     }
     return `<div>${e.html}</div>`;
   }).join('');
@@ -646,7 +640,7 @@ function renderCalendarBody(isPortrait) {
           </div>
           ${mobileDailySwitchHtml}
         </div>
-        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20">
+        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20 ${revealHiddenOnPullUp ? 'anim-soft-bloom' : ''}">
           ${scheduleCardsHtml}
         </div>
       </section>
