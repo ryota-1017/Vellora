@@ -809,6 +809,64 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   -webkit-backdrop-filter: blur(22px) saturate(185%);
 }
 
+/* Magic UI Border Beam (Live Ongoing Event) */
+@property --vellora-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes velloraBorderBeam {
+  to { --vellora-beam-angle: 360deg; }
+}
+.magic-border-beam {
+  position: relative;
+  border: 1.5px solid rgba(54, 107, 71, 0.35);
+}
+@supports (background: conic-gradient(from 0deg, red, blue)) {
+  .magic-border-beam::after {
+    content: '';
+    position: absolute;
+    inset: -1.5px;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--vellora-beam-angle),
+      transparent 0deg,
+      transparent 265deg,
+      #366B47 315deg,
+      #D4A853 345deg,
+      transparent 360deg
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    animation: velloraBorderBeam 3.6s linear infinite;
+  }
+}
+
+/* Animated SVG Ring Chart (Recharts-inspired) */
+@keyframes velloraRingDraw {
+  from { stroke-dashoffset: var(--ring-circ, 138.2); }
+  to { stroke-dashoffset: var(--ring-offset, 0); }
+}
+.vellora-ring-progress {
+  stroke-dasharray: var(--ring-circ, 138.2);
+  stroke-dashoffset: var(--ring-offset, 0);
+  animation: velloraRingDraw 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* cmdk Command Palette Active Item */
+.cmdk-item-active {
+  background: #EAE3D8 !important;
+  border-color: rgba(29, 29, 31, 0.22) !important;
+  box-shadow: 0 2px 8px -3px rgba(29, 29, 31, 0.14);
+}
+html[data-theme="dark"] .cmdk-item-active {
+  background: #343338 !important;
+  border-color: rgba(244, 242, 237, 0.24) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
