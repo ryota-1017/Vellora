@@ -5,6 +5,7 @@
 function renderScheduleCardHtml(it) {
   const st = CATEGORY_STYLES[it.category] || CATEGORY_STYLES.personal;
   const formattedMemo = formatMemoText(it.memo);
+  const isBday = typeof isBirthdayItem === 'function' && isBirthdayItem(it);
   let liveBadge = '';
   let liveRing = '';
 
@@ -14,52 +15,73 @@ function renderScheduleCardHtml(it) {
     const sMins = timeToMinutes(it.startTime);
     const eMins = it.endTime ? timeToMinutes(it.endTime) : sMins + 60;
     if (nowMins >= sMins && nowMins < eMins) {
-      liveBadge = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#366B47] text-white">進行中</span>`;
+      liveBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#366B47] text-white"><span class="w-1.5 h-1.5 rounded-full bg-white anim-pulse-dot"></span>進行中</span>`;
       liveRing = 'ring-2 ring-[#366B47]/60 anim-live-glow';
     } else if (sMins > nowMins && sMins - nowMins <= 60) {
       liveBadge = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F2E6CE] text-[#231F1C]">まもなく</span>`;
     }
   }
 
+  const escId = escapeHtml(it.id);
   return `
-    <div onclick="openItemDetail('${escapeHtml(it.id)}')" class="group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing}">
-      <div class="w-12 sm:w-16 shrink-0 pt-0.5 text-right">
-        <div class="text-xs sm:text-sm font-bold text-[#231F1C]">${escapeHtml(it.startTime) || '終日'}</div>
-        ${it.endTime ? `<div class="text-[11px] sm:text-xs text-[#47413B] mt-0.5">${escapeHtml(it.endTime)}</div>` : ''}
+    <div class="swipe-row" ontouchstart="onCardTouchStart(event, '${escId}')" ontouchmove="onCardTouchMove(event)" ontouchend="onCardTouchEnd(event)" oncontextmenu="openCardContextMenu('${escId}', event.clientX, event.clientY, event)">
+      <div class="swipe-row-actions">
+        <button type="button" onclick="event.stopPropagation(); closeAllSwipeRows(); openEditItemModal('${escId}')" title="編集"
+          class="w-10 h-10 rounded-full pill-thumb text-[#231F1C] flex items-center justify-center shadow-sm">
+          ${ICONS.edit}
+        </button>
+        <button type="button" onclick="event.stopPropagation(); closeAllSwipeRows(); deleteItem('${escId}')" title="削除"
+          class="w-10 h-10 rounded-full bg-[#C94035] text-white flex items-center justify-center shadow-sm">
+          ${ICONS.delete}
+        </button>
       </div>
-      <div class="w-1.5 self-stretch rounded-full ${st.dot}"></div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold shadow-sm ${st.bg} ${st.text}">
-              ${st.label}
-            </span>
-            ${liveBadge}
-            ${(it.hasPrepAlert || (it.memo && /小テスト|提出|締切|※要予習/.test(it.memo))) ? `
-              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F9E4E2] text-[#8C2D25]">要予習・提出</span>
-            ` : ''}
-          </div>
-          <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
-            <button type="button" onclick="event.stopPropagation(); openEditItemModal('${escapeHtml(it.id)}')" title="編集"
-              class="w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center text-[#38322D] transition">
-              ${ICONS.edit}
-            </button>
-            <button type="button" onclick="event.stopPropagation(); deleteItem('${escapeHtml(it.id)}')" title="削除"
-              class="w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center text-[#8C2D25] transition">
-              ${ICONS.delete}
-            </button>
-          </div>
+      <div onclick="handleScheduleCardClick('${escId}')" class="swipe-row-content group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing} ${isBday ? 'birthday-card' : ''}">
+        <div class="w-12 sm:w-16 shrink-0 pt-0.5 text-right">
+          ${isBday && !it.startTime
+            ? `<div class="text-base leading-none birthday-cake-icon">🎂</div><div class="text-[10px] font-bold text-[#9E2A4B] mt-0.5">終日</div>`
+            : `<div class="text-xs sm:text-sm font-bold text-[#231F1C]">${escapeHtml(it.startTime) || '終日'}</div>${it.endTime ? `<div class="text-[11px] sm:text-xs text-[#47413B] mt-0.5">${escapeHtml(it.endTime)}</div>` : ''}`
+          }
         </div>
-        <div class="text-sm sm:text-base font-bold text-[#231F1C] mt-1 leading-snug">${escapeHtml(it.title)}</div>
-        ${it.location && (!formattedMemo || !formattedMemo.includes(it.location)) ? `
-          <div class="mt-1 text-xs text-[#4A6A8A] flex items-center gap-1 break-words">
-            <span class="shrink-0 opacity-80">${ICONS.place}</span>
-            <span>${escapeHtml(it.location)}</span>
+        <div class="w-1.5 self-stretch rounded-full ${isBday ? 'bg-gradient-to-b from-[#E85D75] via-[#EFA055] to-[#D4A853]' : st.dot}"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${isBday ? `
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold birthday-badge">
+                  <span>🎂</span><span>誕生日</span>
+                </span>
+              ` : `
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold shadow-sm ${st.bg} ${st.text}">
+                  ${st.label}
+                </span>
+              `}
+              ${liveBadge}
+              ${(it.hasPrepAlert || (it.memo && /小テスト|提出|締切|※要予習/.test(it.memo))) ? `
+                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F9E4E2] text-[#8C2D25]">要予習・提出</span>
+              ` : ''}
+            </div>
+            <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+              <button type="button" onclick="event.stopPropagation(); openEditItemModal('${escId}')" title="編集"
+                class="w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center text-[#38322D] transition">
+                ${ICONS.edit}
+              </button>
+              <button type="button" onclick="event.stopPropagation(); deleteItem('${escId}')" title="削除"
+                class="w-7 h-7 rounded-full hover:bg-black/5 flex items-center justify-center text-[#8C2D25] transition">
+                ${ICONS.delete}
+              </button>
+            </div>
           </div>
-        ` : ''}
-        ${formattedMemo ? `
-          <p class="mt-1.5 text-xs text-[#2B2622] leading-relaxed bg-[#F4EFE7] px-3 py-2 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap break-words">${escapeHtml(formattedMemo)}</p>
-        ` : ''}
+          <div class="text-sm sm:text-base font-bold text-[#231F1C] mt-1 leading-snug">${escapeHtml(it.title)}</div>
+          ${it.location && (!formattedMemo || !formattedMemo.includes(it.location)) ? `
+            <div class="mt-1 text-xs text-[#4A6A8A] flex items-center gap-1 break-words">
+              <span class="shrink-0 opacity-80">${ICONS.place}</span>
+              <span>${escapeHtml(it.location)}</span>
+            </div>
+          ` : ''}
+          ${formattedMemo ? `
+            <p class="mt-1.5 text-xs text-[#2B2622] leading-relaxed bg-[#F4EFE7] px-3 py-2 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap break-words">${escapeHtml(formattedMemo)}</p>
+          ` : ''}
+        </div>
       </div>
     </div>
   `;
@@ -320,8 +342,9 @@ function renderCalendarBody(isPortrait) {
           : `<div class="py-12 text-center text-xs text-[#59524A]">${state.currentMonth}月の予定はありません</div>`;
 
         sheetBodyHtml = `
-          <div class="flex-1 flex flex-col overflow-hidden px-3 pb-2 pt-0.5 gap-2 ${sheetAnimClass}">
-            <div class="flex items-center justify-between gap-2 shrink-0">
+          <div ontouchstart="onPtrTouchStart(event)" ontouchmove="onPtrTouchMove(event)" ontouchend="onPtrTouchEnd()" class="relative flex-1 flex flex-col overflow-hidden px-3 pb-2 pt-0.5 gap-2 ${sheetAnimClass}">
+            <div id="vellora-ptr-indicator" class="ptr-indicator pill-thumb text-[#231F1C]">${ICONS.sync}</div>
+            <div class="vellora-collapsible-header flex items-center justify-between gap-2 shrink-0 py-0.5">
               <span class="text-xs font-bold text-[#38322D] truncate">${anchorDay.slice(5).replace('-', '/')}〜の予定</span>
               <div class="inline-flex items-center pill-track p-0.5 rounded-full gap-0.5 shrink-0">
                 ${[
@@ -349,6 +372,7 @@ function renderCalendarBody(isPortrait) {
             }
             const dayItems = filteredByDate.get(cell.dateStr) || [];
             const cellChips = buildOrderedDayDisplayItems(dayItems, cell.dateStr, true);
+            const hasBirthday = dayItems.some(it => typeof isBirthdayItem === 'function' && isBirthdayItem(it));
             const isToday = cell.dateStr === TODAY_STR;
             const isSelected = cell.dateStr === activeDay;
             const hasNote = Boolean(state.notes[cell.dateStr] && state.notes[cell.dateStr].trim());
@@ -357,16 +381,23 @@ function renderCalendarBody(isPortrait) {
             return `
               <div onclick="handleMobileDayTap('${cell.dateStr}', this)"
                 class="rounded-xl p-1 flex flex-col overflow-hidden min-h-0 cursor-pointer transition-all relative ${
-                  isToday ? (todayPulse ? 'today-cell-frame anim-today-pulse' : 'today-cell-frame') : 'day-tile'
+                  isToday ? (todayPulse ? 'today-cell-frame anim-today-pulse' : 'today-cell-frame') : (hasBirthday ? 'day-tile birthday-day-tile' : 'day-tile')
                 } ${isSelected ? 'ring-2 ring-[#231F1C] selected-day-ring z-10' : ''}">
                 <div class="flex items-center justify-between shrink-0 mb-0.5">
                   <span class="text-[11px] leading-none ${numColor} ${isToday || isSelected ? 'font-bold' : 'font-semibold'}">
                     ${cell.dayNumber}
                   </span>
-                  ${hasNote ? `<span class="text-[8px] font-bold text-[#6D5E4C]">記</span>` : ''}
+                  <div class="flex items-center gap-0.5">
+                    ${hasBirthday ? `<span class="text-[9px] leading-none birthday-cake-icon" title="誕生日">🎂</span>` : ''}
+                    ${hasNote ? `<span class="text-[8px] font-bold text-[#6D5E4C]">記</span>` : ''}
+                  </div>
                 </div>
                 <div class="flex-1 min-h-0 overflow-hidden space-y-0.5">
                   ${cellChips.slice(0, 2).map(ch => {
+                    const isBdayChip = typeof isBirthdayItem === 'function' && isBirthdayItem(ch);
+                    if (isBdayChip) {
+                      return `<div class="px-1 py-[1px] rounded text-[9px] leading-[1.15] font-bold birthday-chip line-clamp-2 break-all">🎂${escapeHtml(ch.title)}</div>`;
+                    }
                     const st = CATEGORY_STYLES[ch.category] || CATEGORY_STYLES.personal;
                     return `<div class="px-1 py-[1px] rounded text-[9px] leading-[1.15] font-medium ${st.bg} ${st.text} line-clamp-2 break-all">${escapeHtml(ch.title)}</div>`;
                   }).join('')}
@@ -383,7 +414,8 @@ function renderCalendarBody(isPortrait) {
 
         sheetBodyHtml = `
           <div id="mobile-home-container" class="relative flex-1 min-h-0 flex flex-col overflow-hidden px-3 pb-2 pt-0.5 gap-1.5">
-            <div id="mobile-home-cal" class="flex-[2.25] min-h-0 flex flex-col gap-1 ${sheetAnimClass}">
+            <div id="vellora-ptr-indicator" class="ptr-indicator pill-thumb text-[#231F1C]">${ICONS.sync}</div>
+            <div id="mobile-home-cal" ontouchstart="onPtrTouchStart(event)" ontouchmove="onPtrTouchMove(event)" ontouchend="onPtrTouchEnd()" class="flex-[2.25] min-h-0 flex flex-col gap-1 ${sheetAnimClass}">
               <div class="grid grid-cols-7 gap-1 py-1 rounded-xl bg-[#EFEAE1]/70 border border-white/60 shadow-inner shrink-0">
                 ${WEEKDAY_HEADERS.map(h => `<div class="text-center text-[11px] font-semibold ${h.color}">${h.ja}</div>`).join('')}
               </div>
@@ -442,7 +474,7 @@ function renderCalendarBody(isPortrait) {
         const dayCellsHtml = w.days.map((cell, cIdx) => {
           if (canShowMiniCals && cIdx === 5) {
             return `
-              <div onclick="handleMiniCalAreaClick(event, this)" class="col-span-2 p-2.5 rounded-2xl soft-card-3d grid grid-cols-2 gap-3 items-center cursor-pointer">
+              <div onclick="handleMiniCalAreaClick(event, this)" class="col-span-2 px-2 py-1 rounded-2xl soft-card-3d grid grid-cols-2 gap-2 items-stretch min-h-0 overflow-hidden cursor-pointer">
                 ${buildMiniMonthHtml(state.currentYear, state.currentMonth - 1, -1)}
                 ${buildMiniMonthHtml(state.currentYear, state.currentMonth + 1, 1)}
               </div>
@@ -453,6 +485,7 @@ function renderCalendarBody(isPortrait) {
 
           const dayItems = filteredByDate.get(cell.dateStr) || [];
           const monthDisplayItems = buildOrderedDayDisplayItems(dayItems, cell.dateStr, false);
+          const hasBirthday = dayItems.some(it => typeof isBirthdayItem === 'function' && isBirthdayItem(it));
           const hasNote = Boolean(state.notes[cell.dateStr] && state.notes[cell.dateStr].trim());
           const isToday = cell.dateStr === TODAY_STR;
           const numColor = cIdx === 5 ? 'text-[#2B5B84]' : cIdx === 6 ? 'text-[#B83B2E]' : 'text-[#231F1C]';
@@ -462,6 +495,7 @@ function renderCalendarBody(isPortrait) {
             const st = CATEGORY_STYLES[it.category] || CATEGORY_STYLES.personal;
             const transitCls = (it.isTransit || /登校|下校|移動/.test(it.title)) ? 'opacity-55' : '';
             const timeRangeStr = formatChipTimeRange(it);
+            const isBdayChip = !it.isSchoolGroup && typeof isBirthdayItem === 'function' && isBirthdayItem(it);
 
             if (it.isSchoolGroup) {
               const isExpanded = (state.expandedSchoolDays && cell.dateStr in state.expandedSchoolDays)
@@ -495,6 +529,15 @@ function renderCalendarBody(isPortrait) {
               `;
             }
 
+            if (isBdayChip) {
+              return `
+                <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" class="px-1.5 py-[1.5px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 font-bold birthday-chip hover:opacity-95">
+                  <span class="text-[10px] leading-none shrink-0">🎂</span>
+                  <span class="truncate">${escapeHtml(it.title)}</span>
+                </div>
+              `;
+            }
+
             return `
               <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} ${transitCls} hover:opacity-90">
                 <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
@@ -506,11 +549,14 @@ function renderCalendarBody(isPortrait) {
 
           return `
             <div onclick="selectDate('${cell.dateStr}', this)"
-              class="relative flex flex-col p-2 rounded-2xl day-tile cursor-pointer overflow-hidden min-h-0 group ${isToday ? (todayPulse ? 'today-cell-frame anim-today-pulse' : 'today-cell-frame') : ''}">
+              class="relative flex flex-col p-1.5 rounded-2xl day-tile cursor-pointer overflow-hidden min-h-0 group ${isToday ? (todayPulse ? 'today-cell-frame anim-today-pulse' : 'today-cell-frame') : (hasBirthday ? 'birthday-day-tile' : '')}">
               <div class="flex items-center justify-between shrink-0">
-                <span class="text-base md:text-lg leading-none tracking-tight ${numColor} ${isToday ? 'font-bold' : 'font-semibold'}">
-                  ${cell.dayNumber}
-                </span>
+                <div class="flex items-center gap-1">
+                  <span class="text-sm md:text-base leading-none tracking-tight ${numColor} ${isToday ? 'font-bold' : 'font-semibold'}">
+                    ${cell.dayNumber}
+                  </span>
+                  ${hasBirthday ? `<span class="text-xs leading-none birthday-cake-icon" title="誕生日があります">🎂</span>` : ''}
+                </div>
                 <div class="flex items-center gap-1">
                   <button type="button" onclick="event.stopPropagation(); openQuickAddOnDate('${cell.dateStr}')" title="${cell.dateStr} に予定を追加"
                     class="w-5 h-5 rounded-full bg-black/5 hover:bg-black/15 text-[#231F1C] flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
@@ -526,37 +572,19 @@ function renderCalendarBody(isPortrait) {
             </div>
           `;
         }).join('');
-        return `<div class="grid grid-cols-7 gap-2 flex-1 min-h-0">${dayCellsHtml}</div>`;
+        return `<div class="grid grid-cols-7 gap-1.5 flex-1 min-h-0">${dayCellsHtml}</div>`;
       }).join('');
 
-      const statusStrip = renderSmartStatusStripHtml();
       sheetBodyHtml = `
-        <div class="flex-1 flex flex-col overflow-hidden px-5 pb-5 pt-1 gap-2">
-          <div class="flex items-center justify-between gap-3 shrink-0">
-            <div class="min-w-0 flex-1">${statusStrip}</div>
-            <div class="inline-flex items-center pill-track p-0.5 rounded-full gap-0.5 shrink-0">
-              ${[
-                { id: 'all', label: 'すべて' },
-                { id: 'class', label: '学校' },
-                { id: 'deadline', label: '重要' },
-                { id: 'parttime', label: '私用' },
-                { id: 'personal', label: 'その他' }
-              ].map(f => `
-                <button type="button" onclick="setCategoryFilter('${f.id}')"
-                  class="px-2.5 h-6 rounded-full text-[11px] font-semibold transition-all ${
-                    state.categoryFilter === f.id ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B] hover:text-[#231F1C]'
-                  }">${f.label}</button>
-              `).join('')}
-            </div>
-          </div>
-          <div class="grid grid-cols-7 gap-2 px-0.5 py-2 rounded-2xl bg-[#EFEAE1]/70 border border-white/60 shadow-inner shrink-0">
+        <div class="flex-1 flex flex-col overflow-hidden px-4 pb-3 pt-0.5 gap-1.5">
+          <div class="grid grid-cols-7 gap-1.5 px-0.5 py-1 rounded-xl bg-[#EFEAE1]/70 border border-white/60 shadow-inner shrink-0">
             ${WEEKDAY_HEADERS.map(h => `
               <div class="text-center text-xs font-semibold tracking-wide ${h.color}">
                 <span>${h.en}</span><span class="mx-0.5 opacity-60">・</span><span>${h.ja}</span>
               </div>
             `).join('')}
           </div>
-          <div class="flex-1 flex flex-col gap-2 overflow-hidden ${sheetAnimClass}">
+          <div class="flex-1 flex flex-col gap-1.5 overflow-hidden ${sheetAnimClass}">
             ${rowsHtml}
           </div>
         </div>
@@ -601,7 +629,7 @@ function renderCalendarBody(isPortrait) {
 
     const schedulePaneHtml = `
       <section class="${isPortrait ? 'p-3.5 rounded-[24px] flex-1' : 'p-5 rounded-[28px]'} flex flex-col overflow-hidden soft-card-3d">
-        <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b grid-hairline gap-2">
+        <div class="vellora-collapsible-header flex items-center justify-between pb-2.5 mb-2.5 border-b grid-hairline gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <button type="button" onclick="moveDay(-1)" title="前日 (←)"
               class="w-8 h-8 sm:w-9 sm:h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition shrink-0">
@@ -632,7 +660,11 @@ function renderCalendarBody(isPortrait) {
         <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b grid-hairline gap-2">
           <div class="min-w-0">
             <div class="text-sm sm:text-base font-bold text-[#231F1C] truncate">${isPortrait ? target.replace(/-/g, '.') + ' ノート' : 'Daily Note'}</div>
-            <div id="daily-note-count" class="text-[11px] sm:text-xs text-[#47413B] truncate">${noteLen > 0 ? `${noteLen}文字 ・ 保存済` : '自由記述メモ・講義ノート'}</div>
+            <div id="daily-note-count" class="text-[11px] sm:text-xs text-[#47413B] truncate">${
+              state.aiLoading
+                ? `<span class="inline-flex items-center gap-1.5 text-[#876529] font-semibold">AI抽出中 <span class="typing-dots"><span></span><span></span><span></span></span></span>`
+                : (noteLen > 0 ? `${noteLen}文字 ・ 保存済` : '自由記述メモ・講義ノート')
+            }</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${mobileDailySwitchHtml}
@@ -648,9 +680,9 @@ function renderCalendarBody(isPortrait) {
               class="w-8 h-8 sm:w-9 sm:h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#2B2622] transition">
               ${state.paperStyle === 'ruled' ? ICONS.grid_4x4 : ICONS.subject}
             </button>
-            <button type="button" onclick="aiExtractFromNote()" title="メモから予定を抽出"
-              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-md hover:scale-105 text-[#231F1C] flex items-center justify-center transition ${state.aiLoading ? 'animate-pulse' : ''}">
-              ${ICONS.auto_awesome}
+            <button type="button" onclick="aiExtractFromNote()" ${state.aiLoading ? 'disabled' : ''} title="メモから予定を抽出"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-md hover:scale-105 text-[#231F1C] flex items-center justify-center transition ${state.aiLoading ? 'opacity-80 cursor-wait' : ''}">
+              ${state.aiLoading ? '<span class="vellora-spinner"></span>' : ICONS.auto_awesome}
             </button>
           </div>
         </div>
