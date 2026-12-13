@@ -369,6 +369,18 @@ input, textarea, select {
     margin-top: 0;
   }
 }
+@keyframes velloraSoftBloom {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
 @keyframes velloraLiveGlow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(54, 107, 71, 0.35); }
   50% { box-shadow: 0 0 0 5px rgba(54, 107, 71, 0); }
@@ -420,6 +432,10 @@ input, textarea, select {
   overflow: hidden;
   padding: 2px;
   margin: -2px;
+}
+.anim-soft-bloom {
+  animation: velloraSoftBloom 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, filter, transform;
 }
 .anim-tile-pop { animation: velloraTilePop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-today-pulse { animation: velloraTodayPulse 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
