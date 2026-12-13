@@ -1034,6 +1034,24 @@ window.jumpToToday = () => {
   render();
 };
 
+window.goHome = () => {
+  TODAY_STR = getTodayStr();
+  const now = new Date();
+  if (typeof closeContextMenu === 'function') closeContextMenu();
+  if (state.modal && typeof closeModal === 'function') closeModal(true);
+  state.currentYear = now.getFullYear();
+  state.currentMonth = now.getMonth() + 1;
+  state.appMode = 'calendar';
+  state.selectedDate = null;
+  state.mobileHomeView = 'calendar';
+  state.selectedMobileDay = TODAY_STR;
+  state.categoryFilter = 'all';
+  _pendingSheetAnim = 'anim-cal-reveal';
+  _animateCardsNextRender = false;
+  _justJumpedToToday = true;
+  render();
+};
+
 window.openModal = (m) => {
   if (m === 'add') {
     state.editingItemId = null;
@@ -1270,6 +1288,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key.toLowerCase() === 't') {
     e.preventDefault();
     jumpToToday();
+  } else if (e.key.toLowerCase() === 'h') {
+    e.preventDefault();
+    goHome();
   } else if (e.key.toLowerCase() === 'n') {
     e.preventDefault();
     openModal('add');
