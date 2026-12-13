@@ -64,7 +64,7 @@ function render() {
 
   root.innerHTML = `
     ${!isPortrait ? `
-      <nav aria-label="月インデックス" class="flex flex-col justify-between pt-14 pb-6 pl-1 z-10 shrink-0 gap-1">
+      <nav aria-label="月インデックス" class="flex flex-col justify-between pt-10 pb-3 pl-1 z-10 shrink-0 gap-1">
         <button type="button" onclick="setYear(-1)" title="1年前 (${state.currentYear - 1})"
           class="w-11 md:w-12 h-8 shrink-0 rounded-l-2xl index-tab flex items-center justify-center">
           ${ICONS.keyboard_arrow_up}
@@ -78,36 +78,56 @@ function render() {
     ` : ''}
 
     <div class="flex-1 planner-sheet ${isPortrait ? 'rounded-[24px]' : 'rounded-[32px]'} flex flex-col h-full overflow-hidden relative z-20 border border-white/70">
-      <header class="${isPortrait ? 'px-3 pt-2.5 pb-1.5' : 'px-6 pt-5 pb-2'} flex items-center justify-between shrink-0 gap-2">
-        <div class="flex items-center ${isPortrait ? 'gap-2' : 'gap-3'} min-w-0">
+      <header class="${isPortrait ? 'px-3 pt-2.5 pb-1.5' : 'px-5 pt-2.5 pb-1.5'} flex items-center justify-between shrink-0 gap-2">
+        <div class="flex items-center ${isPortrait ? 'gap-2' : 'gap-2.5'} shrink-0">
           ${state.appMode === 'calendar' && state.selectedDate ? `
             <button id="header-back-btn" type="button" onclick="closeDailyToHome()" title="月間カレンダーに戻る (Esc)"
-              class="${isPortrait ? 'w-8 h-8' : 'mr-1 w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition shrink-0">
+              class="${isPortrait ? 'w-8 h-8' : 'mr-0.5 w-9 h-9'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition shrink-0">
               ${ICONS.arrow_back}
             </button>
           ` : ''}
-          <div id="header-month-group" class="flex items-center ${isPortrait ? 'gap-2' : 'gap-3'} min-w-0">
-            <span class="${isPortrait ? 'text-3xl' : 'text-4xl md:text-5xl'} font-bold tracking-tighter leading-none text-[#231F1C]">
+          <div id="header-month-group" class="flex items-center ${isPortrait ? 'gap-2' : 'gap-2.5'} min-w-0">
+            <span class="${isPortrait ? 'text-3xl' : 'text-3xl md:text-4xl'} font-bold tracking-tighter leading-none text-[#231F1C]">
               ${state.currentMonth}
             </span>
             <div class="flex flex-col justify-center min-w-0">
-              <span class="${isPortrait ? 'text-xs' : 'text-sm md:text-base'} font-semibold leading-tight text-[#231F1C] truncate">
+              <span class="${isPortrait ? 'text-xs' : 'text-xs md:text-sm'} font-semibold leading-tight text-[#231F1C] truncate">
                 ${MONTH_NAMES_EN[state.currentMonth - 1]}
               </span>
-              <div class="flex items-center gap-0.5 mt-0.5 text-xs text-[#38322D]">
+              <div class="flex items-center gap-0.5 text-[11px] text-[#38322D]">
                 <button type="button" onclick="setYear(-1)" title="前の年"
-                  class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
+                  class="w-4 h-4 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
                   ${ICONS.chevron_left}
                 </button>
                 <span class="font-semibold tracking-wider text-[#231F1C]">${state.currentYear}</span>
                 <button type="button" onclick="setYear(1)" title="次の年"
-                  class="w-5 h-5 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
+                  class="w-4 h-4 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
                   ${ICONS.chevron_right}
                 </button>
               </div>
             </div>
           </div>
         </div>
+
+        ${!isPortrait && state.appMode === 'calendar' && !state.selectedDate ? `
+          <div class="flex items-center justify-end gap-2 min-w-0 flex-1 px-2">
+            <div class="min-w-0 flex-1 flex justify-center">${renderSmartStatusStripHtml()}</div>
+            <div class="inline-flex items-center pill-track p-0.5 rounded-full gap-0.5 shrink-0">
+              ${[
+                { id: 'all', label: 'すべて' },
+                { id: 'class', label: '学校' },
+                { id: 'deadline', label: '重要' },
+                { id: 'parttime', label: '私用' },
+                { id: 'personal', label: 'その他' }
+              ].map(f => `
+                <button type="button" onclick="setCategoryFilter('${f.id}')"
+                  class="px-2.5 h-6 rounded-full text-[11px] font-semibold transition-all ${
+                    state.categoryFilter === f.id ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B] hover:text-[#231F1C]'
+                  }">${f.label}</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <div class="flex items-center ${isPortrait ? 'gap-1.5' : 'gap-2'} shrink-0">
           <div class="inline-flex items-center pill-track p-1 rounded-full gap-0.5">
@@ -161,10 +181,12 @@ function render() {
       ${(() => {
         if (state.aiBannerMessage) {
           return `
-            <div data-toast-type="banner" class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop">
+            <div data-toast-type="banner" ontouchstart="onToastTouchStart(event)" ontouchmove="onToastTouchMove(event, this)" ontouchend="onToastTouchEnd(event, this)" class="vellora-toast fixed top-3 left-1/2 z-[60] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full flex items-center gap-2.5 text-xs font-semibold pointer-events-auto anim-toast-drop overflow-hidden">
               <span class="text-[#D4A853] shrink-0">${ICONS.auto_awesome}</span>
               <span class="truncate">${escapeHtml(state.aiBannerMessage)}</span>
+              ${state.undoTrashId ? `<button type="button" onclick="restoreTrashedItem('${escapeHtml(state.undoTrashId)}')" class="vellora-toast-btn px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition">元に戻す</button>` : ''}
               <button type="button" onclick="closeBanner()" title="閉じる" class="w-5 h-5 rounded-full hover:bg-black/10 flex items-center justify-center shrink-0">${ICONS.close}</button>
+              <span class="vellora-toast-progress"></span>
             </div>`;
         }
         if (state.swUpdateReady) {
@@ -308,6 +330,10 @@ function render() {
         });
       }
     });
+  }
+
+  if (typeof bindCollapsibleHeaders === 'function') {
+    bindCollapsibleHeaders();
   }
 }
 
