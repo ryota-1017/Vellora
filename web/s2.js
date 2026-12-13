@@ -978,8 +978,13 @@ window.selectDate = (dateStr, sourceEl) => {
     _pendingSheetAnim = 'none';
     _animateCardsNextRender = false;
   } else if (dateStr && !state.selectedDate && !_pendingSheetAnim) {
-    _pendingSheetAnim = 'anim-sheet-up';
-    _animateCardsNextRender = true;
+    if (isPortraitLayout()) {
+      _pendingSheetAnim = 'anim-soft-bloom';
+      _animateCardsNextRender = false;
+    } else {
+      _pendingSheetAnim = 'anim-sheet-up';
+      _animateCardsNextRender = true;
+    }
   }
   state.selectedDate = dateStr || null;
   if (dateStr && window.history && window.history.pushState) {
