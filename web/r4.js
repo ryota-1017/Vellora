@@ -81,7 +81,7 @@ function render() {
       <header class="${isPortrait ? 'px-3 pt-2.5 pb-1.5' : 'px-5 pt-2.5 pb-1.5'} flex items-center justify-between shrink-0 gap-2">
         <div class="flex items-center ${isPortrait ? 'gap-2' : 'gap-2.5'} shrink-0">
           ${state.appMode === 'calendar' && state.selectedDate ? `
-            <button id="header-back-btn" type="button" onclick="closeDailyToHome()" title="月間カレンダーに戻る (Esc)"
+            <button id="header-back-btn" type="button" onclick="closeDailyToHome()" title="月間カレンダーに戻る (Esc)" aria-label="月間カレンダーに戻る"
               class="${isPortrait ? 'w-8 h-8' : 'mr-0.5 w-9 h-9'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition shrink-0">
               ${ICONS.arrow_back}
             </button>
@@ -95,12 +95,12 @@ function render() {
                 ${MONTH_NAMES_EN[state.currentMonth - 1]}
               </span>
               <div class="flex items-center gap-0.5 text-[11px] text-[#38322D]">
-                <button type="button" onclick="setYear(-1)" title="前の年"
+                <button type="button" onclick="setYear(-1)" title="前の年" aria-label="前の年へ"
                   class="w-4 h-4 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
                   ${ICONS.chevron_left}
                 </button>
                 <span class="font-semibold tracking-wider text-[#231F1C]">${state.currentYear}</span>
-                <button type="button" onclick="setYear(1)" title="次の年"
+                <button type="button" onclick="setYear(1)" title="次の年" aria-label="次の年へ"
                   class="w-4 h-4 rounded-full hover:bg-[#EAE5DC] flex items-center justify-center transition">
                   ${ICONS.chevron_right}
                 </button>
@@ -130,8 +130,21 @@ function render() {
         ` : ''}
 
         <div class="flex items-center ${isPortrait ? 'gap-1.5' : 'gap-2'} shrink-0">
-          <div class="inline-flex items-center pill-track p-1 rounded-full gap-0.5">
-            <button type="button" onclick="setAppMode('calendar')" title="カレンダーモード"
+          ${(() => {
+            const nowDt = new Date();
+            const isAtHome = state.appMode === 'calendar' && !state.selectedDate && state.mobileHomeView === 'calendar' && state.currentYear === nowDt.getFullYear() && state.currentMonth === (nowDt.getMonth() + 1) && state.categoryFilter === 'all';
+            return `
+              <button id="header-home-btn" type="button" onclick="goHome()" title="ホームに戻る (H)" aria-label="ホームに戻る" ${isAtHome ? 'aria-current="page"' : ''}
+                class="${isPortrait ? 'w-8 h-8' : 'w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition ${
+                  isAtHome ? 'text-[#59524A] opacity-85' : 'text-[#231F1C] ring-1 ring-[#8A7C66]/45'
+                }">
+                ${ICONS.home}
+              </button>
+            `;
+          })()}
+
+          <div class="inline-flex items-center pill-track p-1 rounded-full gap-0.5" role="tablist" aria-label="表示モード切替">
+            <button type="button" role="tab" aria-selected="${state.appMode === 'calendar'}" onclick="setAppMode('calendar')" title="カレンダーモード" aria-label="カレンダーモード"
               class="${isPortrait ? 'w-8 h-7' : 'w-10 h-8'} rounded-full flex items-center justify-center transition-all ${
                 state.appMode === 'calendar'
                   ? 'pill-thumb text-[#231F1C]'
@@ -139,7 +152,7 @@ function render() {
               }">
               ${ICONS.calendar_month}
             </button>
-            <button type="button" onclick="setAppMode('university')" title="大学モード"
+            <button type="button" role="tab" aria-selected="${state.appMode === 'university'}" onclick="setAppMode('university')" title="大学モード" aria-label="大学モード"
               class="${isPortrait ? 'w-8 h-7' : 'w-10 h-8'} rounded-full flex items-center justify-center transition-all ${
                 state.appMode === 'university'
                   ? 'pill-thumb text-[#231F1C]'
@@ -149,7 +162,7 @@ function render() {
             </button>
           </div>
 
-          <button type="button" onclick="openModal('sync')" title="${state.driveAccessToken ? 'Googleアカウント・ログイン管理' : 'Googleでログイン'}"
+          <button type="button" onclick="openModal('sync')" title="${state.driveAccessToken ? 'Googleアカウント・ログイン管理' : 'Googleでログイン'}" aria-label="${state.driveAccessToken ? 'Googleアカウント管理' : 'Googleでログイン'}"
             class="relative ${isPortrait ? 'w-8 h-8' : 'w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition ${
               state.driveAccessToken ? 'text-[#244E32]' : 'text-[#224363]'
             }">
@@ -157,7 +170,7 @@ function render() {
             ${state.driveAccessToken ? `<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#366B47] ring-2 ring-white"></span>` : ''}
           </button>
 
-          <button type="button" onclick="handleSyncClick()" title="${state.driveAccessToken ? (state.driveSyncStatus === 'synced' ? '同期済（タップで今すぐ再同期）' : '今すぐ同期') : '同期（要ログイン）'}"
+          <button type="button" onclick="handleSyncClick()" title="${state.driveAccessToken ? (state.driveSyncStatus === 'synced' ? '同期済（タップで今すぐ再同期）' : '今すぐ同期') : '同期（要ログイン）'}" aria-label="Googleドライブと同期"
             class="${isPortrait ? 'w-8 h-8' : 'w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition ${
               state.driveSyncStatus === 'synced' && state.driveAccessToken
                 ? 'text-[#244E32]'
@@ -168,7 +181,7 @@ function render() {
             ${state.driveSyncStatus === 'synced' && state.driveAccessToken ? ICONS.cloud_done : ICONS.sync}
           </button>
 
-          <button type="button" onclick="openModal('settings')" title="設定"
+          <button type="button" onclick="openModal('settings')" title="設定" aria-label="設定を開く"
             class="${isPortrait ? 'w-8 h-8' : 'w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition">
             ${ICONS.tune}
           </button>
@@ -222,21 +235,21 @@ function render() {
       })()}
 
       <div class="fixed ${isPortrait ? 'bottom-3.5 right-3.5 gap-2' : 'bottom-7 right-7 gap-3'} z-30 flex items-center">
-        <button type="button" onclick="openModal('search')" title="予定・ノートを検索 (Ctrl+K)"
+        <button type="button" onclick="openModal('search')" title="予定・ノートを検索 (Ctrl+K)" aria-label="予定とノートを検索"
           class="${isPortrait ? 'p-3' : 'p-3.5'} rounded-full m3-fab-light text-[#231F1C] border border-white/90 flex items-center justify-center transition-transform hover:-translate-y-0.5 active:scale-95">
           ${ICONS.search}
         </button>
         ${isPortrait && state.appMode === 'calendar' && !state.selectedDate ? `
-          <button type="button" onclick="toggleMobileHomeView()" title="${state.mobileHomeView === 'calendar' ? 'スケジュール順表示に切替' : 'カレンダー表示に切替'}"
+          <button type="button" onclick="toggleMobileHomeView()" title="${state.mobileHomeView === 'calendar' ? 'スケジュール順表示に切替' : 'カレンダー表示に切替'}" aria-label="${state.mobileHomeView === 'calendar' ? 'スケジュール順表示に切替' : 'カレンダー表示に切替'}"
             class="p-3 rounded-full m3-fab-light text-[#231F1C] border border-white/90 flex items-center justify-center transition-transform hover:-translate-y-0.5 active:scale-95">
             ${state.mobileHomeView === 'calendar' ? ICONS.list_alt : ICONS.calendar_month}
           </button>
         ` : ''}
-        <button type="button" onclick="jumpToToday()" title="今日へ移動 (T)"
+        <button type="button" onclick="jumpToToday()" title="今日へ移動 (T)" aria-label="今日へ移動"
           class="${isPortrait ? 'p-3' : 'p-3.5'} rounded-full m3-fab-light text-[#231F1C] border border-white/90 flex items-center justify-center transition-transform hover:-translate-y-0.5 active:scale-95">
           ${ICONS.today}
         </button>
-        <button type="button" onclick="openModal('add')" title="新規スケジュール追加 (N)"
+        <button type="button" onclick="openModal('add')" title="新規スケジュール追加 (N)" aria-label="新規スケジュールを追加"
           class="${isPortrait ? 'p-3' : 'p-3.5'} rounded-full m3-fab-dark text-white flex items-center justify-center transition-transform hover:-translate-y-0.5 active:scale-95">
           ${ICONS.add}
         </button>
