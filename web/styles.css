@@ -427,6 +427,371 @@ input, textarea, select {
 .anim-strike-draw { text-decoration: line-through; animation: velloraStrikeDraw 0.30s ease-out both; }
 .anim-live-glow { animation: velloraLiveGlow 2.2s ease-in-out infinite; }
 
+/* Ripple Effect */
+.vellora-ripple-host {
+  position: relative;
+  overflow: hidden;
+}
+.vellora-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: scale(0);
+  background: rgba(29, 29, 31, 0.11);
+  animation: velloraRippleAnim 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 2;
+}
+html[data-theme="dark"] .vellora-ripple {
+  background: rgba(244, 242, 237, 0.14);
+}
+@keyframes velloraRippleAnim {
+  0% { transform: scale(0); opacity: 0.9; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+/* Toggle Switch */
+.vellora-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #D8D2C8;
+  transition: background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 3px rgba(29, 29, 31, 0.12);
+}
+.vellora-toggle[data-checked="true"] {
+  background: #366B47;
+}
+.vellora-toggle-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  box-shadow: 0 2px 5px rgba(29, 29, 31, 0.22);
+  transform: translateX(0);
+  transition: transform 0.28s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.vellora-toggle[data-checked="true"] .vellora-toggle-thumb {
+  transform: translateX(20px);
+}
+html[data-theme="dark"] .vellora-toggle {
+  background: #36353A;
+}
+html[data-theme="dark"] .vellora-toggle[data-checked="true"] {
+  background: #4F9A67;
+}
+
+/* Inline Spinner & Typing Indicator */
+@keyframes velloraSpin {
+  to { transform: rotate(360deg); }
+}
+.vellora-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  display: inline-block;
+  animation: velloraSpin 0.7s linear infinite;
+}
+@keyframes velloraTypingBounce {
+  0%, 80%, 100% { transform: translateY(0) scale(0.8); opacity: 0.45; }
+  40% { transform: translateY(-4px) scale(1.08); opacity: 1; }
+}
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.typing-dots span {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: velloraTypingBounce 1.1s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.14s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.28s; }
+
+/* Skeleton & Shimmer */
+@keyframes velloraShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.vellora-skeleton {
+  background: linear-gradient(90deg, #EAE4DA 25%, #F5F1EA 50%, #EAE4DA 75%);
+  background-size: 200% 100%;
+  animation: velloraShimmer 1.35s ease-in-out infinite;
+  border-radius: 10px;
+}
+html[data-theme="dark"] .vellora-skeleton {
+  background: linear-gradient(90deg, #27262A 25%, #343338 50%, #27262A 75%);
+  background-size: 200% 100%;
+}
+
+/* Shake Animation */
+@keyframes velloraShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+.anim-shake {
+  animation: velloraShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Number Ticker */
+@keyframes velloraTickerUp {
+  0% { opacity: 0; transform: translateY(10px) scale(0.88); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes velloraTickerDown {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.88); }
+  65% { opacity: 1; transform: translateY(2px) scale(1.06); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.anim-tick-up { display: inline-block; animation: velloraTickerUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-tick-down { display: inline-block; animation: velloraTickerDown 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Live Pulse Dot */
+@keyframes velloraPulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.55); opacity: 0.45; }
+}
+.anim-pulse-dot {
+  animation: velloraPulseDot 1.6s ease-in-out infinite;
+}
+
+/* Progress Bar Smooth Fill */
+.vellora-progress-bar {
+  transition: width 0.48s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+}
+
+/* Toast Auto-Dismiss Progress Hairline */
+@keyframes velloraToastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.vellora-toast-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.22;
+  transform-origin: left center;
+  animation: velloraToastProgress 3.6s linear forwards;
+}
+
+/* Swipe Action Row (Mobile Schedule Cards) */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.swipe-row-actions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-right: 10px;
+  background: rgba(235, 230, 222, 0.72);
+  border-radius: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.swipe-row.swipe-revealed .swipe-row-actions,
+.swipe-row.swipe-dragging .swipe-row-actions {
+  opacity: 1;
+}
+.swipe-row.swipe-revealed .swipe-row-actions {
+  pointer-events: auto;
+}
+html[data-theme="dark"] .swipe-row-actions {
+  background: rgba(24, 24, 28, 0.85);
+}
+.swipe-row-content {
+  position: relative;
+  z-index: 1;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.swipe-row.swipe-dragging .swipe-row-content {
+  transition: none;
+}
+
+/* Pull-to-Refresh Indicator */
+.ptr-indicator {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translate(-50%, -44px) scale(0.8);
+  z-index: 40;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.ptr-indicator.ptr-active {
+  transition: none;
+}
+
+/* Context Menu (Long-Press / Right-Click) */
+@keyframes velloraContextPop {
+  from { opacity: 0; transform: scale(0.88) translateY(-6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.vellora-context-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(29, 29, 31, 0.09);
+  box-shadow: 0 22px 48px -12px rgba(29, 29, 31, 0.26), 0 4px 12px -2px rgba(29, 29, 31, 0.1);
+  animation: velloraContextPop 0.2s cubic-bezier(0.34, 1.35, 0.64, 1) both;
+}
+html[data-theme="dark"] .vellora-context-menu {
+  background: rgba(34, 33, 37, 0.95);
+  border-color: rgba(244, 242, 237, 0.12);
+  box-shadow: 0 24px 52px -10px rgba(0, 0, 0, 0.76);
+}
+
+/* Collapsing Sub-Header on Scroll */
+.vellora-collapsible-header {
+  transition: padding 0.22s cubic-bezier(0.22, 1, 0.36, 1), margin 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+.vellora-collapsible-header.is-collapsed {
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+  margin-bottom: 6px !important;
+  box-shadow: 0 6px 14px -10px rgba(29, 29, 31, 0.22);
+}
+
+/* Like Burst & Micro-Confetti Particles */
+@keyframes velloraParticleBurst {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(var(--rot)); opacity: 0; }
+}
+.vellora-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 120;
+  border-radius: 9999px;
+  animation: velloraParticleBurst var(--dur, 0.65s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Circular Reveal View Transition (Theme Switch) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Birthday Celebration Styling (Warm Rose-Champagne) */
+@keyframes velloraBirthdayShimmer {
+  0% { background-position: -180% 0; }
+  100% { background-position: 180% 0; }
+}
+@keyframes velloraCakeFloat {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-2px) rotate(4deg); }
+}
+.birthday-day-tile {
+  background: linear-gradient(160deg, #FFF9FA 0%, #FDF1EE 58%, #FCF2E3 100%) !important;
+  border: 1px solid rgba(219, 108, 134, 0.34) !important;
+  box-shadow:
+    0 4px 14px -4px rgba(219, 108, 134, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+.birthday-chip {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FCE4EC 0%, #FDE8D7 55%, #F9E6C8 100%);
+  color: #8E2543;
+  border: 1px solid rgba(219, 108, 134, 0.35);
+  box-shadow: 0 1px 4px rgba(219, 108, 134, 0.14);
+}
+.birthday-chip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.52) 50%, transparent 75%);
+  background-size: 200% 100%;
+  animation: velloraBirthdayShimmer 3.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.birthday-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFF9FA 0%, #FEF0EE 52%, #FDF3E2 100%) !important;
+  border: 1px solid rgba(219, 108, 134, 0.32) !important;
+  box-shadow:
+    0 10px 26px -10px rgba(206, 88, 118, 0.22),
+    0 2px 6px -2px rgba(212, 168, 83, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+.birthday-card::before {
+  content: '';
+  position: absolute;
+  top: -22px;
+  right: -22px;
+  width: 84px;
+  height: 84px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(236, 118, 146, 0.18) 0%, rgba(212, 168, 83, 0.08) 55%, transparent 72%);
+  pointer-events: none;
+}
+.birthday-cake-icon {
+  display: inline-block;
+  animation: velloraCakeFloat 2.6s ease-in-out infinite;
+}
+.birthday-badge {
+  background: linear-gradient(135deg, #E85D75 0%, #D97D54 55%, #D4A853 100%);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px -2px rgba(232, 93, 117, 0.45);
+}
+html[data-theme="dark"] .birthday-day-tile {
+  background: linear-gradient(160deg, #2B1F24 0%, #271E22 58%, #29221A 100%) !important;
+  border-color: rgba(240, 140, 164, 0.34) !important;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 210, 222, 0.08) !important;
+}
+html[data-theme="dark"] .birthday-chip {
+  background: linear-gradient(135deg, rgba(232, 93, 117, 0.28) 0%, rgba(212, 168, 83, 0.24) 100%);
+  color: #FBC7D4;
+  border-color: rgba(244, 152, 174, 0.34);
+}
+html[data-theme="dark"] .birthday-chip::after {
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.14) 50%, transparent 75%);
+}
+html[data-theme="dark"] .birthday-card {
+  background: linear-gradient(135deg, #2A1E24 0%, #261D22 52%, #29221A 100%) !important;
+  border-color: rgba(244, 152, 174, 0.30) !important;
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 215, 225, 0.08) !important;
+}
+
 button, .day-tile, .soft-card-3d, .pill-thumb {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
 }
