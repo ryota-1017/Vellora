@@ -9,7 +9,8 @@ window.deleteItem = async (id) => {
   }
   state.items = state.items.filter(x => x.id !== id);
   state.completedItemIds = state.completedItemIds.filter(cid => cid !== id);
-  state.aiBannerMessage = target ? `「${target.title}」を削除しました（設定のゴミ箱から復元可）` : null;
+  state.undoTrashId = target ? target.id : null;
+  state.aiBannerMessage = target ? `「${target.title}」を削除しました` : null;
   render();
   if (target && target.gcalEventId && state.driveAccessToken) {
     try {
@@ -29,6 +30,7 @@ window.restoreTrashedItem = (id) => {
   delete restored.gcalEventId;
   state.trashItems.splice(idx, 1);
   state.items.push(restored);
+  state.undoTrashId = null;
   state.aiBannerMessage = `「${restored.title}」を復元しました。`;
   render();
 };
@@ -47,12 +49,24 @@ window.switchCourseCandidate = (courseId, altIdx) => {
   render();
 };
 
-window.toggleDeadlineDone = (id) => {
+window.toggleDeadlineDone = (id, evt) => {
   if (state.completedItemIds.includes(id)) {
     state.completedItemIds = state.completedItemIds.filter(cid => cid !== id);
   } else {
     state.completedItemIds.push(id);
     _justCompletedTaskId = id;
+    if (evt && typeof triggerLikeBurst === 'function') {
+      const rect = evt.currentTarget && evt.currentTarget.getBoundingClientRect ? evt.currentTarget.getBoundingClientRect() : null;
+      const x = rect ? rect.left + rect.width / 2 : evt.clientX;
+      const y = rect ? rect.top + rect.height / 2 : evt.clientY;
+      if (typeof x === 'number' && typeof y === 'number') triggerLikeBurst(x, y);
+    }
+    const allDeadlines = state.items.filter(it => it.category === 'deadline');
+    const remaining = allDeadlines.filter(it => !state.completedItemIds.includes(it.id));
+    if (allDeadlines.length > 0 && remaining.length === 0 && typeof triggerConfettiBurst === 'function') {
+      triggerConfettiBurst();
+      state.aiBannerMessage = 'すべての課題・締切を完了しました！お疲れさまです！';
+    }
   }
   render();
 };
@@ -97,6 +111,7 @@ window.aiExtractFromNote = async () => {
   if (noteEl) state.notes[target] = noteEl.value;
   const raw = (state.notes[target] || '').trim();
   if (!raw) {
+    if (noteEl && typeof triggerShakeElement === 'function') triggerShakeElement(noteEl);
     state.aiBannerMessage = 'ノートにメモが入力されていません。';
     render();
     return;
@@ -249,8 +264,15 @@ window.deleteCourseSlot = (courseId) => {
 window.updateCourseStat = (courseId, field, delta) => {
   const c = state.courses.find(x => x.id === courseId);
   if (c) {
-    c[field] = Math.max(0, (c[field] || 0) + delta);
-    _justUpdatedStatKey = `${courseId}:${field}`;
+    const cur = c[field] || 0;
+    const next = Math.max(0, cur + delta);
+    if (next === cur && delta < 0) {
+      _justShookStatKey = `${courseId}:${field}`;
+    } else {
+      c[field] = next;
+      _justUpdatedStatKey = `${courseId}:${field}`;
+      _justUpdatedStatDir = delta >= 0 ? 'up' : 'down';
+    }
   }
   render();
 };

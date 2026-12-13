@@ -56,7 +56,7 @@ function renderUniversityBody(isPortrait) {
             <div class="mt-1 space-y-1">
               ${!isPortrait && rate !== null ? `
                 <div class="w-full h-1 rounded-full bg-black/10 overflow-hidden" title="出席率 ${rate}%">
-                  <div class="h-full rounded-full ${rate < 75 ? 'bg-[#C94035]' : 'bg-[#366B47]'}" style="width:${rate}%"></div>
+                  <div class="h-full rounded-full vellora-progress-bar ${rate < 75 ? 'bg-[#C94035]' : 'bg-[#366B47]'}" style="width:${rate}%"></div>
                 </div>
               ` : ''}
               <div class="flex items-center gap-0.5 ${isPortrait ? 'text-[9px]' : 'text-[11px]'} font-semibold">
@@ -109,9 +109,14 @@ function renderUniversityBody(isPortrait) {
                 <div class="text-[10px] text-[#47413B]">${escapeHtml((course && course.timeLabel) || pObj.start)}</div>
               </div>
               ${course ? `
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                   <div class="text-sm font-bold text-[#224363] truncate">${escapeHtml(course.name)}</div>
                   <div class="text-xs text-[#4A6A8A] truncate mt-0.5">${course.instructor && course.instructor !== '未設定' ? `担当: ${escapeHtml(course.instructor)} ・ ` : ''}${escapeHtml(course.room || '詳細なし')} ・ ${course.credits}単位${rate !== null ? ` ・ 出席${rate}%` : ''}</div>
+                  ${rate !== null ? `
+                    <div class="w-full max-w-[140px] h-1 rounded-full bg-black/10 overflow-hidden mt-1.5">
+                      <div class="h-full rounded-full vellora-progress-bar ${rate < 75 ? 'bg-[#C94035]' : 'bg-[#366B47]'}" style="width:${rate}%"></div>
+                    </div>
+                  ` : ''}
                 </div>
               ` : `<div class="text-xs text-[#59524A]">空きコマ（90分・タップして登録）</div>`}
             </div>
@@ -168,7 +173,7 @@ function renderUniversityBody(isPortrait) {
   const deadlinesPaneHtml = `
     <section class="${isPortrait ? 'p-3.5 rounded-[24px] flex-1' : 'p-5 rounded-[28px]'} flex flex-col gap-4 overflow-y-auto soft-card-3d pb-20">
       <div class="flex-1 flex flex-col">
-        <div class="flex items-center justify-between pb-3 mb-3 border-b grid-hairline">
+        <div class="flex items-center justify-between pb-3 mb-2 border-b grid-hairline">
           <h3 class="text-base font-bold text-[#231F1C]">課題・レポート締切</h3>
           <button type="button" onclick="toggleShowCompletedDeadlines()"
             title="${state.showCompletedDeadlines ? '完了したタスクを非表示にする' : '完了したタスクを表示する'}"
@@ -176,6 +181,23 @@ function renderUniversityBody(isPortrait) {
             ${state.showCompletedDeadlines ? ICONS.visibility : ICONS.visibility_off}
           </button>
         </div>
+        ${(() => {
+          const allDl = state.items.filter(it => it.category === 'deadline');
+          if (allDl.length === 0) return '';
+          const doneCnt = allDl.filter(it => state.completedItemIds.includes(it.id)).length;
+          const pct = Math.round((doneCnt / allDl.length) * 100);
+          return `
+            <div class="mb-3 space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-[#47413B]">
+                <span>達成度 ${doneCnt} / ${allDl.length}</span>
+                <span class="${pct === 100 ? 'text-[#244E32] font-bold' : ''}">${pct}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-[#E5DFD5] overflow-hidden">
+                <div class="h-full rounded-full vellora-progress-bar ${pct === 100 ? 'bg-[#366B47]' : 'bg-[#2B5B84]'}" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })()}
         <div class="space-y-2.5 flex-1 overflow-y-auto pr-1">
           ${(() => {
             const justDoneId = consumeJustCompletedTask();
@@ -195,7 +217,7 @@ function renderUniversityBody(isPortrait) {
               return `
                 <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] shadow-sm flex items-start justify-between gap-2.5 transition-opacity duration-300 ${isDone ? 'opacity-50' : ''}">
                   <div class="flex items-start gap-3 min-w-0">
-                    <button type="button" onclick="toggleDeadlineDone('${escapeHtml(dl.id)}')" title="完了切替"
+                    <button type="button" onclick="toggleDeadlineDone('${escapeHtml(dl.id)}', event)" title="完了切替"
                       class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
                         isDone ? 'bg-[#38322D] border-[#38322D] text-white' : 'border-[#38322D] bg-white'
                       } ${isJustDone ? 'anim-check-pop' : ''}">
@@ -217,14 +239,26 @@ function renderUniversityBody(isPortrait) {
       <div class="p-4 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] shadow-sm">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-[#231F1C]">空きコマ学習プラン提案</h3>
-          <button type="button" onclick="generateUniAiPlan()" title="空きコマ活用プランを生成"
-            class="w-9 h-9 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-md hover:scale-105 text-[#231F1C] flex items-center justify-center transition ${state.aiLoading ? 'animate-pulse' : ''}">
-            ${ICONS.auto_awesome}
+          <button type="button" onclick="generateUniAiPlan()" ${state.aiLoading ? 'disabled' : ''} title="空きコマ活用プランを生成"
+            class="w-9 h-9 rounded-full bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-md hover:scale-105 text-[#231F1C] flex items-center justify-center transition ${state.aiLoading ? 'opacity-80 cursor-wait' : ''}">
+            ${state.aiLoading ? '<span class="vellora-spinner"></span>' : ICONS.auto_awesome}
           </button>
         </div>
-        <p class="mt-2.5 text-xs leading-relaxed text-[#2B2622] bg-white/90 p-3.5 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap">
-          ${escapeHtml(state.uniAiAdvice || '右上のボタンを押すと、時間割の空きコマと課題リストを照合して学習計画を提案します。')}
-        </p>
+        ${state.aiLoading ? `
+          <div class="mt-2.5 bg-white/90 p-3.5 rounded-2xl border border-[#E5DFD5] space-y-2.5">
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-[#876529]">
+              <span>AIが学習プランを作成中</span>
+              <span class="typing-dots"><span></span><span></span><span></span></span>
+            </div>
+            <div class="h-3 w-11/12 vellora-skeleton"></div>
+            <div class="h-3 w-4/5 vellora-skeleton"></div>
+            <div class="h-3 w-3/5 vellora-skeleton"></div>
+          </div>
+        ` : `
+          <p class="mt-2.5 text-xs leading-relaxed text-[#2B2622] bg-white/90 p-3.5 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap">
+            ${escapeHtml(state.uniAiAdvice || '右上のボタンを押すと、時間割の空きコマと課題リストを照合して学習計画を提案します。')}
+          </p>
+        `}
       </div>
 
       ${(() => {
