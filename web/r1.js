@@ -16,7 +16,7 @@ function renderScheduleCardHtml(it) {
     const eMins = it.endTime ? timeToMinutes(it.endTime) : sMins + 60;
     if (nowMins >= sMins && nowMins < eMins) {
       liveBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#366B47] text-white"><span class="w-1.5 h-1.5 rounded-full bg-white anim-pulse-dot"></span>進行中</span>`;
-      liveRing = 'ring-2 ring-[#366B47]/60 anim-live-glow';
+      liveRing = 'magic-border-beam anim-live-glow';
     } else if (sMins > nowMins && sMins - nowMins <= 60) {
       liveBadge = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F2E6CE] text-[#231F1C]">まもなく</span>`;
     }
