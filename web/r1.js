@@ -213,7 +213,7 @@ function formatGapDuration(mins) {
   return `${m}分`;
 }
 
-function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = false, revealHiddenOnly = false, showTimeline = false) {
+function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = false, revealHiddenOnly = false, showTimeline = false, flipCards = false) {
   const isHiddenOnHome = (it) => /睡眠/.test(it.title || '') || (state.categoryFilter !== 'all' && it.category !== state.categoryFilter);
   const classItems = dayItems.filter(it => it.category === 'class');
   const otherItems = dayItems.filter(it => it.category !== 'class');
@@ -270,7 +270,10 @@ function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = fals
       out.push(nowLineHtml);
       nowInserted = true;
     }
-    if (animateCards) {
+    if (flipCards) {
+      const delay = Math.min(idx * 55, 385);
+      out.push(`<div class="anim-card-flip-in" style="animation-delay:${delay}ms">${e.html}</div>`);
+    } else if (animateCards) {
       const delay = Math.min(idx * 34, 204);
       out.push(`<div class="anim-card-in" style="animation-delay:${delay}ms">${e.html}</div>`);
     } else {
@@ -320,6 +323,7 @@ function renderCalendarBody(isPortrait) {
   const rawSheetAnim = consumeSheetAnim();
   const sheetAnimClass = rawSheetAnim === 'none' ? '' : rawSheetAnim;
   const shouldAnimateCards = consumeAnimateCards();
+  const shouldFlipCards = typeof consumeFlipCards === 'function' ? consumeFlipCards() : false;
   const revealHiddenOnPullUp = consumeRevealHiddenOnPullUp();
   const todayPulse = consumeTodayHighlight();
   const filterFn = (it) => (state.categoryFilter === 'all' || it.category === state.categoryFilter) && !/睡眠/.test(it.title || '');
@@ -406,6 +410,7 @@ function renderCalendarBody(isPortrait) {
                 `).join('')}
               </div>
             </div>
+            <div class="vellora-scroll-progress" data-progress-for="agenda"><div class="vellora-scroll-progress-bar"></div></div>
             <div data-scroll-key="agenda" class="flex-1 min-h-0 overflow-y-auto space-y-3 pb-20 pr-0.5">${agendaHtml}</div>
           </div>
         `;
@@ -501,6 +506,7 @@ function renderCalendarBody(isPortrait) {
                   </div>
                 </div>
               </div>
+              <div class="vellora-scroll-progress mb-1" data-progress-for="mobile-day"><div class="vellora-scroll-progress-bar"></div></div>
               <div data-scroll-key="mobile-day" class="flex-1 min-h-0 overflow-y-auto space-y-2 pb-20 pr-0.5 ${dayPreviewAnim}">
                 ${activeItems.length > 0
                   ? renderGroupedScheduleListHtml(activeItems, activeDay, shouldAnimateCards)
@@ -648,7 +654,7 @@ function renderCalendarBody(isPortrait) {
       .filter(it => it.date === target)
       .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
     const scheduleCardsHtml = dayItems.length > 0
-      ? renderGroupedScheduleListHtml(dayItems, target, shouldAnimateCards, revealHiddenOnPullUp, true)
+      ? renderGroupedScheduleListHtml(dayItems, target, shouldAnimateCards, revealHiddenOnPullUp, true, shouldFlipCards)
       : `
         <div class="h-full flex flex-col items-center justify-center text-center py-14 text-[#59524A] gap-3">
           <p class="text-sm font-medium">この日の予定はまだ登録されていません</p>
@@ -700,7 +706,8 @@ function renderCalendarBody(isPortrait) {
           </div>
           ${mobileDailySwitchHtml}
         </div>
-        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20 ${revealHiddenOnPullUp ? 'anim-soft-bloom' : ''}">
+        <div class="vellora-scroll-progress mb-2" data-progress-for="daily-schedule"><div class="vellora-scroll-progress-bar"></div></div>
+        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20 vellora-flip-stage ${revealHiddenOnPullUp ? 'anim-soft-bloom' : ''}">
           ${scheduleCardsHtml}
         </div>
       </section>
