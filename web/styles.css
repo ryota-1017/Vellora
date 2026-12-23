@@ -381,6 +381,24 @@ input, textarea, select {
     transform: scale(1);
   }
 }
+@keyframes velloraViewFadeOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.985); }
+}
+@keyframes velloraCardFlipIn {
+  0% {
+    opacity: 0;
+    transform: rotateX(-52deg) translateY(14px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: rotateX(5deg) translateY(-1px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg) translateY(0) scale(1);
+  }
+}
 @keyframes velloraLiveGlow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(54, 107, 71, 0.35); }
   50% { box-shadow: 0 0 0 5px rgba(54, 107, 71, 0); }
@@ -436,6 +454,51 @@ input, textarea, select {
 .anim-soft-bloom {
   animation: velloraSoftBloom 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity, filter, transform;
+}
+.anim-view-fade-out {
+  animation: velloraViewFadeOut 0.16s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+.vellora-flip-stage {
+  perspective: 920px;
+}
+.anim-card-flip-in {
+  transform-origin: top center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: velloraCardFlipIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* Scroll Progress Bar */
+.vellora-scroll-progress {
+  width: 100%;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(138, 124, 102, 0.14);
+  overflow: hidden;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.vellora-scroll-progress.is-visible {
+  opacity: 1;
+}
+.vellora-scroll-progress-bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #8A7C66 0%, #D4A853 55%, #366B47 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.08s linear;
+  will-change: transform;
+}
+html[data-theme="dark"] .vellora-scroll-progress {
+  background: rgba(244, 242, 237, 0.1);
+}
+html[data-theme="dark"] .vellora-scroll-progress-bar {
+  background: linear-gradient(90deg, #DAC29E 0%, #E2BE74 55%, #65B680 100%);
 }
 .anim-tile-pop { animation: velloraTilePop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .anim-today-pulse { animation: velloraTodayPulse 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
