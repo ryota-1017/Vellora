@@ -1,5 +1,5 @@
 /**
- * s2.js — Date Utilities, App State, Timetable Analyzer, Gestures, Shortcuts & Notifications
+ * s2.js — Date Utilities, App State, Holidays, Weekly Review, Timetable Analyzer, Gestures, Shortcuts & Notifications
  */
 
 function formatDateKey(y, m, d) {
@@ -81,6 +81,7 @@ const state = {
   categoryOverrides: {},
   customCategoryRules: [],
   searchQuery: '',
+  searchCategoryFilter: 'all',
   aiBannerMessage: null,
   undoTrashId: null,
   aiLoading: false,
@@ -149,6 +150,112 @@ function isBirthdayItem(it) {
   const text = `${it.title || ''} ${it.memo || ''}`;
   return /誕生日|バースデー|birthday|bday|🎂|🎉|happy\s*birthday|生誕/i.test(text);
 }
+
+// Offline Japanese National Holiday calculator (cached per year)
+const _jpHolidayCache = new Map();
+function getJapaneseHolidaysForYear(year) {
+  if (_jpHolidayCache.has(year)) return _jpHolidayCache.get(year);
+  const map = new Map();
+  const add = (m, d, name) => map.set(formatDateKey(year, m, d), name);
+  const nthMonday = (m, nth) => {
+    const firstDow = new Date(year, m - 1, 1).getDay();
+    const offset = (1 - firstDow + 7) % 7;
+    return 1 + offset + (nth - 1) * 7;
+  };
+  // Fixed holidays
+  add(1, 1, '元日');
+  add(2, 11, '建国記念の日');
+  if (year >= 2020) add(2, 23, '天皇誕生日');
+  add(4, 29, '昭和の日');
+  add(5, 3, '憲法記念日');
+  add(5, 4, 'みどりの日');
+  add(5, 5, 'こどもの日');
+  if (year >= 2016) add(8, 11, '山の日');
+  add(11, 3, '文化の日');
+  add(11, 23, '勤労感謝の日');
+  // Happy Mondays
+  add(1, nthMonday(1, 2), '成人の日');
+  add(7, nthMonday(7, 3), '海の日');
+  add(9, nthMonday(9, 3), '敬老の日');
+  add(10, nthMonday(10, 2), 'スポーツの日');
+  // Vernal & Autumnal Equinox (accurate for 2000-2099)
+  const vernal = Math.floor(20.69115 + 0.242194 * (year - 2000) - Math.floor((year - 2000) / 4));
+  const autumnal = Math.floor(23.09 + 0.242194 * (year - 2000) - Math.floor((year - 2000) / 4));
+  add(3, vernal, '春分の日');
+  add(9, autumnal, '秋分の日');
+  // Substitute holidays (振替休日)
+  const baseKeys = Array.from(map.keys()).sort();
+  baseKeys.forEach(k => {
+    const [y, m, d] = k.split('-').map(Number);
+    if (new Date(y, m - 1, d).getDay() === 0) {
+      let next = shiftDate(k, 1);
+      while (map.has(next)) next = shiftDate(next, 1);
+      if (next.startsWith(`${year}-`)) map.set(next, '振替休日');
+    }
+  });
+  // Citizen's holiday (国民の休日: weekday sandwiched between two holidays)
+  const sortedKeys = Array.from(map.keys()).sort();
+  for (let i = 0; i < sortedKeys.length - 1; i++) {
+    if (daysUntil(sortedKeys[i], sortedKeys[i + 1]) === 2) {
+      const mid = shiftDate(sortedKeys[i], 1);
+      const [y, m, d] = mid.split('-').map(Number);
+      if (!map.has(mid) && new Date(y, m - 1, d).getDay() !== 0) {
+        map.set(mid, '国民の休日');
+      }
+    }
+  }
+  _jpHolidayCache.set(year, map);
+  return map;
+}
+
+function getJapaneseHolidayName(dateStr) {
+  if (!dateStr || dateStr.length < 10) return '';
+  const y = Number(dateStr.slice(0, 4));
+  if (!y || y < 1980 || y > 2099) return '';
+  return getJapaneseHolidaysForYear(y).get(dateStr) || '';
+}
+
+function getWeeklyReviewStats() {
+  TODAY_STR = getTodayStr();
+  const days = [];
+  let totalEvents = 0;
+  let notedDays = 0;
+  let maxEvents = 1;
+  for (let i = 6; i >= 0; i--) {
+    const dStr = shiftDate(TODAY_STR, -i);
+    const dayEvents = state.items.filter(it => it.date === dStr && !/睡眠/.test(it.title || '')).length;
+    const hasNote = Boolean(state.notes && state.notes[dStr] && state.notes[dStr].trim().length > 0);
+    totalEvents += dayEvents;
+    if (hasNote) notedDays++;
+    if (dayEvents > maxEvents) maxEvents = dayEvents;
+    const dowLabel = getDayName(dStr).split('・')[1] || '';
+    days.push({ dateStr: dStr, label: dowLabel, dayNum: Number(dStr.slice(8, 10)), count: dayEvents, hasNote, isToday: i === 0 });
+  }
+  const completedCount = (state.completedItemIds || []).length;
+  let totalAtt = 0;
+  let totalCls = 0;
+  (state.courses || []).forEach(c => {
+    totalAtt += (c.attended || 0);
+    totalCls += (c.attended || 0) + (c.absent || 0) + (c.late || 0);
+  });
+  const attendanceRate = totalCls > 0 ? Math.round((totalAtt / totalCls) * 100) : null;
+  return { days, totalEvents, notedDays, completedCount, attendanceRate, maxEvents };
+}
+
+window.setSearchCategoryFilter = (cat) => {
+  state.searchCategoryFilter = cat || 'all';
+  if (typeof updateSearchResultsDom === 'function') {
+    updateSearchResultsDom();
+  } else {
+    render();
+  }
+  document.querySelectorAll('[data-search-cat]').forEach(btn => {
+    const active = btn.getAttribute('data-search-cat') === state.searchCategoryFilter;
+    btn.classList.toggle('pill-thumb', active);
+    btn.classList.toggle('text-[#231F1C]', active);
+    btn.classList.toggle('text-[#47413B]', !active);
+  });
+};
 
 function buildMiniMonthHtml(year, month, delta) {
   const mIndex = ((month - 1) % 12 + 12) % 12;
@@ -1230,10 +1337,18 @@ window.addEventListener('offline', () => {
   render();
 });
 
-// Horizontal swipe for month / day navigation
+// Horizontal swipe for month / day navigation (with gentle finger-follow feedback)
 let _touchStartX = 0;
 let _touchStartY = 0;
 let _touchIgnore = false;
+let _touchHorizLock = false;
+let _touchSwipeTarget = null;
+
+function getHorizontalSwipeSurface() {
+  if (state.appMode !== 'calendar') return null;
+  if (state.selectedDate) return document.getElementById('mobile-daily-sheet') || document.querySelector('[data-daily-expand-root="1"]');
+  return document.getElementById('mobile-home-cal');
+}
 
 window.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1 || state.modal) { _touchIgnore = true; return; }
@@ -1243,21 +1358,59 @@ window.addEventListener('touchstart', (e) => {
     return;
   }
   _touchIgnore = false;
+  _touchHorizLock = false;
   _touchStartX = e.touches[0].clientX;
   _touchStartY = e.touches[0].clientY;
+  _touchSwipeTarget = getHorizontalSwipeSurface();
+}, { passive: true });
+
+window.addEventListener('touchmove', (e) => {
+  if (_touchIgnore || e.touches.length !== 1 || state.modal || !_touchSwipeTarget) return;
+  const dx = e.touches[0].clientX - _touchStartX;
+  const dy = e.touches[0].clientY - _touchStartY;
+  if (!_touchHorizLock) {
+    if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+      _touchHorizLock = true;
+    } else if (Math.abs(dy) > 14) {
+      _touchIgnore = true;
+      return;
+    }
+  }
+  if (_touchHorizLock) {
+    const sign = dx >= 0 ? 1 : -1;
+    const damped = sign * Math.min(54, Math.abs(dx) / (1 + Math.abs(dx) * 0.015));
+    _touchSwipeTarget.style.transition = 'none';
+    _touchSwipeTarget.style.transform = `translateX(${damped}px)`;
+    _touchSwipeTarget.style.opacity = String(Math.max(0.76, 1 - Math.abs(damped) / 220));
+  }
 }, { passive: true });
 
 window.addEventListener('touchend', (e) => {
-  if (_touchIgnore || e.changedTouches.length !== 1 || state.modal) return;
+  const target = _touchSwipeTarget;
+  const wasLocked = _touchHorizLock;
+  _touchSwipeTarget = null;
+  _touchHorizLock = false;
+  if (_touchIgnore || e.changedTouches.length !== 1 || state.modal) {
+    if (target && wasLocked) { target.style.transition = ''; target.style.transform = ''; target.style.opacity = ''; }
+    return;
+  }
   const dx = e.changedTouches[0].clientX - _touchStartX;
   const dy = e.changedTouches[0].clientY - _touchStartY;
-  if (Math.abs(dx) < 72 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-  if (state.appMode === 'calendar') {
+  if (Math.abs(dx) >= 64 && Math.abs(dx) >= Math.abs(dy) * 1.6 && state.appMode === 'calendar') {
+    if (target) { target.style.transition = ''; target.style.transform = ''; target.style.opacity = ''; }
+    if (typeof triggerHaptic === 'function') triggerHaptic(8);
     if (state.selectedDate) {
       moveDay(dx < 0 ? 1 : -1);
     } else {
       shiftMonth(dx < 0 ? 1 : -1);
     }
+  } else if (target && wasLocked) {
+    target.style.transition = 'transform 0.24s cubic-bezier(0.34, 1.35, 0.64, 1), opacity 0.2s ease';
+    target.style.transform = 'translateX(0px)';
+    target.style.opacity = '1';
+    setTimeout(() => {
+      if (target) { target.style.transition = ''; target.style.transform = ''; target.style.opacity = ''; }
+    }, 250);
   }
 }, { passive: true });
 
@@ -1299,6 +1452,9 @@ window.addEventListener('keydown', (e) => {
   } else if (e.key.toLowerCase() === 'n') {
     e.preventDefault();
     openModal('add');
+  } else if (e.key.toLowerCase() === 'w') {
+    e.preventDefault();
+    openModal('weekly');
   }
 });
 
@@ -1379,13 +1535,21 @@ window.selectNewCategory = (cat) => {
 };
 
 // ==========================================================================
-// Micro-Interactions: Ripple, Shake, Like Burst, Confetti, Swipe Actions,
+// Micro-Interactions: Ripple, Haptics, Shake, Like Burst, Confetti, Swipe Actions,
 // Long-Press Context Menu, Pull-to-Refresh & Collapsing Header
 // ==========================================================================
 
 function prefersReducedMotionNow() {
   return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+window.triggerHaptic = (pattern = 10) => {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch (e) {}
+};
 
 window.triggerShakeElement = (el) => {
   if (!el || prefersReducedMotionNow()) return;
@@ -1509,6 +1673,7 @@ window.onCardTouchStart = (e, itemId) => {
   _longPressTimer = setTimeout(() => {
     if (!_swipeMoved && !state.modal) {
       _suppressNextCardClick = true;
+      window.triggerHaptic(16);
       window.openCardContextMenu(itemId, tx, ty);
       setTimeout(() => { _suppressNextCardClick = false; }, 350);
     }
@@ -1556,6 +1721,7 @@ window.onCardTouchEnd = (e) => {
     const content = row.querySelector('.swipe-row-content');
     const isAlreadyOpen = row.classList.contains('swipe-revealed');
     const shouldOpen = isAlreadyOpen ? dx < 32 : dx < -42;
+    if (shouldOpen && !isAlreadyOpen) window.triggerHaptic(10);
     row.classList.toggle('swipe-revealed', shouldOpen);
     if (content) content.style.transform = shouldOpen ? 'translateX(-104px)' : 'translateX(0px)';
     _suppressNextCardClick = true;
@@ -1693,6 +1859,7 @@ window.onPtrTouchEnd = () => {
   if (ind) {
     ind.classList.remove('ptr-active');
     if (triggered) {
+      window.triggerHaptic(14);
       ind.style.opacity = '1';
       ind.style.transform = 'translate(-50%, 10px) scale(1)';
       ind.innerHTML = '<span class="vellora-spinner text-[#231F1C]"></span>';
