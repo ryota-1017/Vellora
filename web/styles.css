@@ -883,6 +883,60 @@ html[data-theme="dark"] .cmdk-item-active {
   border-color: rgba(244, 242, 237, 0.24) !important;
 }
 
+/* Search Keyword Highlight */
+.vellora-mark {
+  background: rgba(212, 168, 83, 0.34);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+html[data-theme="dark"] .vellora-mark {
+  background: rgba(226, 190, 116, 0.32);
+}
+
+/* Daily Timeline: Past Event & Now Indicator */
+.is-past-event {
+  opacity: 0.62;
+  transition: opacity 0.2s ease;
+}
+.is-past-event:hover {
+  opacity: 0.96;
+}
+.vellora-now-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+.vellora-now-line-bar {
+  flex: 1;
+  height: 1.5px;
+  background: linear-gradient(90deg, #366B47 0%, rgba(212, 168, 83, 0.55) 65%, transparent 100%);
+  border-radius: 9999px;
+}
+.vellora-free-gap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 6px;
+}
+.vellora-free-gap-line {
+  flex: 1;
+  border-top: 1px dashed rgba(138, 124, 102, 0.32);
+}
+html[data-theme="dark"] .vellora-free-gap-line {
+  border-top-color: rgba(218, 194, 158, 0.22);
+}
+
+/* Holiday Label */
+.holiday-label {
+  color: #B83B2E;
+  font-weight: 600;
+}
+html[data-theme="dark"] .holiday-label {
+  color: #E57A6E;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
