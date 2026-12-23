@@ -52,9 +52,11 @@ window.switchCourseCandidate = (courseId, altIdx) => {
 window.toggleDeadlineDone = (id, evt) => {
   if (state.completedItemIds.includes(id)) {
     state.completedItemIds = state.completedItemIds.filter(cid => cid !== id);
+    if (typeof triggerHaptic === 'function') triggerHaptic(8);
   } else {
     state.completedItemIds.push(id);
     _justCompletedTaskId = id;
+    if (typeof triggerHaptic === 'function') triggerHaptic(12);
     if (evt && typeof triggerLikeBurst === 'function') {
       const rect = evt.currentTarget && evt.currentTarget.getBoundingClientRect ? evt.currentTarget.getBoundingClientRect() : null;
       const x = rect ? rect.left + rect.width / 2 : evt.clientX;
@@ -64,6 +66,7 @@ window.toggleDeadlineDone = (id, evt) => {
     const allDeadlines = state.items.filter(it => it.category === 'deadline');
     const remaining = allDeadlines.filter(it => !state.completedItemIds.includes(it.id));
     if (allDeadlines.length > 0 && remaining.length === 0 && typeof triggerConfettiBurst === 'function') {
+      if (typeof triggerHaptic === 'function') triggerHaptic([14, 40, 22]);
       triggerConfettiBurst();
       state.aiBannerMessage = 'すべての課題・締切を完了しました！お疲れさまです！';
     }
@@ -183,6 +186,66 @@ window.aiExtractFromNote = async () => {
   render();
 };
 
+function parseNoteChecklists(text) {
+  if (!text) return [];
+  const items = [];
+  String(text).split('\n').forEach((line, idx) => {
+    const m = line.match(/^\s*(?:[-*・]\s*)?\[([ xX])\]\s+(.+)$/);
+    if (m) {
+      items.push({ lineIdx: idx, checked: m[1].toLowerCase() === 'x', label: m[2].trim() });
+    }
+  });
+  return items;
+}
+
+function renderNoteChecklistInnerHtml(text) {
+  const items = parseNoteChecklists(text);
+  if (items.length === 0) return '';
+  const doneCount = items.filter(i => i.checked).length;
+  return `
+    <div class="mb-2.5 p-2.5 rounded-2xl bg-[#F4EFE7]/90 border border-[#E5DFD5] space-y-1.5">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-[10px] font-bold text-[#47413B]">ノート内チェックリスト</span>
+        <span class="text-[10px] font-bold ${doneCount === items.length ? 'text-[#244E32]' : 'text-[#6E665E]'}">${doneCount}/${items.length} 完了</span>
+      </div>
+      <div class="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+        ${items.map(item => `
+          <button type="button" onclick="toggleNoteCheckbox(${item.lineIdx}, event)"
+            class="w-full text-left px-2 py-1 rounded-xl hover:bg-black/5 flex items-center gap-2 transition text-xs">
+            <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition ${
+              item.checked ? 'bg-[#366B47] border-[#366B47] text-white' : 'border-[#8A7C66]/60 bg-white/70'
+            }">${item.checked ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}</span>
+            <span class="truncate ${item.checked ? 'line-through opacity-55' : 'font-medium text-[#231F1C]'}">${escapeHtml(item.label)}</span>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+window.toggleNoteCheckbox = (lineIdx, evt) => {
+  if (!state.selectedDate) return;
+  const lines = String(state.notes[state.selectedDate] || '').split('\n');
+  if (lineIdx < 0 || lineIdx >= lines.length) return;
+  const line = lines[lineIdx];
+  const isCurrentlyChecked = /^\s*(?:[-*・]\s*)?\[[xX]\]/.test(line);
+  lines[lineIdx] = isCurrentlyChecked
+    ? line.replace(/\[[xX]\]/, '[ ]')
+    : line.replace(/\[\s\]/, '[x]');
+  const nextText = lines.join('\n');
+  state.notes[state.selectedDate] = nextText;
+  saveState();
+  if (typeof triggerHaptic === 'function') triggerHaptic(10);
+  if (!isCurrentlyChecked && evt && typeof triggerLikeBurst === 'function') {
+    const rect = evt.currentTarget && evt.currentTarget.getBoundingClientRect ? evt.currentTarget.getBoundingClientRect() : null;
+    if (rect) triggerLikeBurst(rect.left + 14, rect.top + rect.height / 2);
+  }
+  const textarea = document.getElementById('daily-note-input');
+  if (textarea) textarea.value = nextText;
+  const clEl = document.getElementById('daily-note-checklist');
+  if (clEl) clEl.innerHTML = renderNoteChecklistInnerHtml(nextText);
+};
+
 window.updateNote = (val) => {
   if (!state.selectedDate) return;
   state.notes[state.selectedDate] = val;
@@ -192,6 +255,8 @@ window.updateNote = (val) => {
     const len = val.trim().length;
     countEl.textContent = len > 0 ? `${len}文字 ・ 保存済` : '自動保存';
   }
+  const clEl = document.getElementById('daily-note-checklist');
+  if (clEl) clEl.innerHTML = renderNoteChecklistInnerHtml(val);
 };
 
 window.insertNoteTemplate = (type) => {
@@ -199,7 +264,9 @@ window.insertNoteTemplate = (type) => {
   if (!el || !state.selectedDate) return;
   const tpl = type === 'lecture'
     ? '【講義メモ】\n・要点: \n・課題/締切: \n・次回の持ち物: '
-    : '・13:00 ';
+    : type === 'todo'
+      ? '- [ ] '
+      : '・13:00 ';
   const sep = el.value && !el.value.endsWith('\n') ? '\n' : '';
   el.value = el.value + sep + tpl;
   window.updateNote(el.value);
