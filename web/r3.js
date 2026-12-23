@@ -1,12 +1,22 @@
 /**
- * r3.js — Modals (Add/Edit, Course, Sync, Settings, IME-Safe Search, Audit, Detail, School Day)
+ * r3.js — Modals (Add/Edit, Course, Sync, Settings, IME-Safe Search, Weekly Review, Audit, Detail, School Day)
  */
+
+function highlightSearchMatch(text, query) {
+  const safe = escapeHtml(text || '');
+  const q = (query || '').trim();
+  if (!q) return safe;
+  const escapedQ = escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return safe.replace(new RegExp(`(${escapedQ})`, 'gi'), '<mark class="vellora-mark">$1</mark>');
+}
 
 function renderSearchResultsHtml() {
   const q = (state.searchQuery || '').trim().toLowerCase();
+  const catFilter = state.searchCategoryFilter || 'all';
 
   const quickCommands = [
     { label: '新規スケジュール追加', hint: 'N', icon: ICONS.add_sm, action: "closeModal(true); openModal('add');" },
+    { label: '今週の振り返りを見る', hint: 'W', icon: ICONS.list_alt, action: "closeModal(true); openModal('weekly');" },
     { label: 'ホームに戻る', hint: 'H', icon: ICONS.home, action: "goHome();" },
     { label: '今日へ移動', hint: 'T', icon: ICONS.today, action: "closeModal(true); jumpToToday();" },
     { label: state.appMode === 'calendar' ? '大学モードへ切替' : 'カレンダーモードへ切替', hint: 'Mode', icon: state.appMode === 'calendar' ? ICONS.school : ICONS.calendar_month, action: `closeModal(true); setAppMode('${state.appMode === 'calendar' ? 'university' : 'calendar'}');` },
@@ -15,9 +25,10 @@ function renderSearchResultsHtml() {
     { label: '設定を開く', hint: 'Settings', icon: ICONS.tune, action: "closeModal(true); openModal('settings');" }
   ];
 
-  const matchedCmds = q
-    ? quickCommands.filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q))
-    : quickCommands;
+  const showCommands = catFilter === 'all';
+  const matchedCmds = showCommands
+    ? (q ? quickCommands.filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q)) : quickCommands)
+    : [];
 
   let itemIdx = 0;
   const cmdHtml = matchedCmds.length > 0 ? `
@@ -30,7 +41,7 @@ function renderSearchResultsHtml() {
           <button type="button" data-cmdk-item="1" onclick="${c.action}" class="w-full text-left px-3 py-2 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition flex items-center justify-between gap-2 ${activeCls}">
             <span class="flex items-center gap-2 text-xs font-semibold text-[#231F1C] truncate">
               <span class="text-[#47413B] shrink-0">${c.icon}</span>
-              <span class="truncate">${escapeHtml(c.label)}</span>
+              <span class="truncate">${highlightSearchMatch(c.label, state.searchQuery)}</span>
             </span>
             <span class="kbd-hint shrink-0">${escapeHtml(c.hint)}</span>
           </button>
@@ -39,20 +50,22 @@ function renderSearchResultsHtml() {
     </div>
   ` : '';
 
-  if (!q) {
+  if (!q && catFilter === 'all') {
     return cmdHtml + '<div class="text-[11px] text-[#59524A] pt-3 text-center">キーワードを入力すると予定・Daily Note からも横断検索できます</div>';
   }
 
-  const matchedItems = state.items.filter(it =>
-    (it.title || '').toLowerCase().includes(q) ||
-    (it.memo || '').toLowerCase().includes(q) ||
-    (it.location || '').toLowerCase().includes(q)
-  ).slice(0, 24);
+  const matchedItems = catFilter === 'note' ? [] : state.items.filter(it => {
+    if (catFilter !== 'all' && it.category !== catFilter) return false;
+    if (!q) return true;
+    return (it.title || '').toLowerCase().includes(q) ||
+      (it.memo || '').toLowerCase().includes(q) ||
+      (it.location || '').toLowerCase().includes(q);
+  }).slice(0, 24);
 
-  const matchedNotes = Object.entries(state.notes || {})
-    .filter(([, text]) => typeof text === 'string' && text.toLowerCase().includes(q))
+  const matchedNotes = (catFilter === 'all' || catFilter === 'note') ? Object.entries(state.notes || {})
+    .filter(([, text]) => typeof text === 'string' && text.trim() && (!q || text.toLowerCase().includes(q)))
     .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, 12);
+    .slice(0, 12) : [];
 
   if (matchedCmds.length === 0 && matchedItems.length === 0 && matchedNotes.length === 0) {
     return '<div class="text-xs text-[#59524A] py-8 text-center">一致するコマンド・予定・ノートが見つかりませんでした</div>';
@@ -68,8 +81,8 @@ function renderSearchResultsHtml() {
         return `
           <button type="button" data-cmdk-item="1" onclick="selectDate('${escapeHtml(it.date)}'); openItemDetail('${escapeHtml(it.id)}');" class="w-full text-left p-3 rounded-2xl bg-[#F4EFE7] hover:bg-[#ECE5DA] border border-[#E5DFD5] transition flex items-center justify-between gap-2 ${activeCls}">
             <div class="min-w-0">
-              <div class="text-xs font-bold text-[#231F1C] truncate">${escapeHtml(it.title)}</div>
-              <div class="text-[11px] text-[#47413B] mt-0.5">${escapeHtml(it.date)} ${escapeHtml(it.startTime) || '終日'}${it.location ? ` ・ ${escapeHtml(it.location)}` : ''}</div>
+              <div class="text-xs font-bold text-[#231F1C] truncate">${highlightSearchMatch(it.title, state.searchQuery)}</div>
+              <div class="text-[11px] text-[#47413B] mt-0.5">${escapeHtml(it.date)} ${escapeHtml(it.startTime) || '終日'}${it.location ? ` ・ ${highlightSearchMatch(it.location, state.searchQuery)}` : ''}</div>
             </div>
             <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${st.bg} ${st.text}">${st.label}</span>
           </button>
@@ -91,7 +104,7 @@ function renderSearchResultsHtml() {
               <span class="text-xs font-bold text-[#231F1C]">${escapeHtml(dStr.replace(/-/g, '.'))}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EFECE6] text-[#47413B]">ノート</span>
             </div>
-            <div class="text-[11px] text-[#38322D] mt-1 line-clamp-2 break-words">${escapeHtml(snippet)}</div>
+            <div class="text-[11px] text-[#38322D] mt-1 line-clamp-2 break-words">${highlightSearchMatch(snippet, state.searchQuery)}</div>
           </button>
         `;
       }).join('')}
@@ -495,6 +508,8 @@ function renderModalHtml() {
               <div class="flex flex-wrap gap-2 text-[11px] text-[#47413B]">
                 <span><span class="kbd-hint">Ctrl+K</span> 検索</span>
                 <span><span class="kbd-hint">N</span> 新規予定</span>
+                <span><span class="kbd-hint">H</span> ホーム</span>
+                <span><span class="kbd-hint">W</span> 週間振り返り</span>
                 <span><span class="kbd-hint">T</span> 今日へ</span>
                 <span><span class="kbd-hint">← / →</span> 月・日移動</span>
                 <span><span class="kbd-hint">Esc</span> 閉じる</span>
@@ -540,12 +555,89 @@ function renderModalHtml() {
             </div>
             <button type="button" onclick="closeModal()" title="閉じる" aria-label="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
           </div>
-          <div class="mt-3 shrink-0">
+          <div class="mt-3 shrink-0 space-y-2">
             <input id="vellora-search-input" type="text" value="${escapeHtml(state.searchQuery || '')}" oninput="setSearchQuery(this.value)" onkeydown="handleCmdkKeydown(event)" placeholder="コマンド・予定・ノートを検索..." aria-label="コマンド・予定・ノートを検索"
               class="w-full px-4 py-2.5 rounded-2xl bg-[#EFECE6] shadow-inner text-sm text-[#231F1C] focus:outline-none focus:ring-2 focus:ring-[#38322D]" />
+            <div class="flex items-center gap-1 overflow-x-auto hide-scrollbar pill-track p-0.5 rounded-full">
+              ${[
+                { id: 'all', label: 'すべて' },
+                { id: 'class', label: '学校' },
+                { id: 'deadline', label: '重要' },
+                { id: 'parttime', label: '私用' },
+                { id: 'personal', label: 'その他' },
+                { id: 'note', label: 'ノート' }
+              ].map(c => `
+                <button type="button" data-search-cat="${c.id}" onclick="setSearchCategoryFilter('${c.id}')"
+                  class="px-2.5 h-6 rounded-full text-[10px] font-semibold shrink-0 transition-all ${
+                    (state.searchCategoryFilter || 'all') === c.id ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'
+                  }">${c.label}</button>
+              `).join('')}
+            </div>
           </div>
           <div id="search-results-container" class="mt-3 flex-1 overflow-y-auto space-y-2 pr-1">
             ${renderSearchResultsHtml()}
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (state.modal === 'weekly') {
+    const wk = typeof getWeeklyReviewStats === 'function' ? getWeeklyReviewStats() : { days: [], totalEvents: 0, notedDays: 0, completedCount: 0, attendanceRate: null, maxEvents: 1 };
+    modalHtml = `
+      <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
+        <div role="dialog" aria-modal="true" aria-label="今週の振り返り" class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[84vh]">
+          <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
+            <div>
+              <h3 class="text-base font-bold text-[#231F1C]">今週の振り返り</h3>
+              <div class="text-[11px] text-[#47413B]">直近7日間のアクティビティサマリー</div>
+            </div>
+            <button type="button" onclick="closeModal()" title="閉じる" aria-label="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
+          </div>
+          <div class="mt-4 space-y-4 overflow-y-auto pr-0.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+                <div class="text-[10px] font-semibold text-[#59524A]">7日間の予定</div>
+                <div class="text-xl font-bold text-[#231F1C] mt-0.5">${wk.totalEvents}<span class="text-xs font-medium ml-0.5">件</span></div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+                <div class="text-[10px] font-semibold text-[#59524A]">ノート記録日数</div>
+                <div class="text-xl font-bold text-[#244E32] mt-0.5">${wk.notedDays}<span class="text-xs font-medium ml-0.5">/ 7日</span></div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+                <div class="text-[10px] font-semibold text-[#59524A]">完了した重要タスク</div>
+                <div class="text-xl font-bold text-[#224363] mt-0.5">${wk.completedCount}<span class="text-xs font-medium ml-0.5">件</span></div>
+              </div>
+              <div class="p-3 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+                <div class="text-[10px] font-semibold text-[#59524A]">大学 総合出席率</div>
+                <div class="text-xl font-bold ${wk.attendanceRate !== null && wk.attendanceRate < 75 ? 'text-[#B83B2E]' : 'text-[#244E32]'} mt-0.5">${wk.attendanceRate !== null ? wk.attendanceRate + '%' : '-'}</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+              <div class="flex items-center justify-between mb-2.5">
+                <span class="text-[11px] font-bold text-[#38322D]">日別の予定数 &amp; ノート</span>
+                <span class="text-[10px] text-[#59524A] flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#366B47] inline-block"></span>ノート記入あり</span>
+              </div>
+              <div class="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
+                ${wk.days.map(d => {
+                  const pct = Math.max(10, Math.round((d.count / wk.maxEvents) * 100));
+                  return `
+                    <button type="button" onclick="closeModal(true); selectDate('${escapeHtml(d.dateStr)}');" title="${escapeHtml(d.dateStr)}: ${d.count}件"
+                      class="flex flex-col items-center justify-end h-full gap-1 group">
+                      <span class="text-[9px] font-semibold text-[#59524A]">${d.count > 0 ? d.count : ''}</span>
+                      <div class="w-full max-w-[22px] rounded-t-lg transition-all ${d.isToday ? 'bg-[#366B47]' : 'bg-[#8A7C66]/55 group-hover:bg-[#8A7C66]'}" style="height:${d.count > 0 ? pct : 6}%"></div>
+                      <span class="text-[10px] font-bold ${d.isToday ? 'text-[#231F1C]' : 'text-[#59524A]'}">${escapeHtml(d.label)}</span>
+                      <span class="w-1.5 h-1.5 rounded-full ${d.hasNote ? 'bg-[#366B47]' : 'bg-transparent'}"></span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="closeModal(true); state.mobileDailyTab='note'; selectDate(getTodayStr());"
+                class="px-4 h-9 rounded-full m3-fab-dark text-white text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+                ${ICONS.subject}
+                <span>今日のDaily Noteを書く</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
