@@ -590,7 +590,9 @@ let _justUpdatedStatKey = null;
 let _justUpdatedStatDir = 'up';
 let _justShookStatKey = null;
 let _animateCardsNextRender = true;
+let _flipCardsNextRender = false;
 let _revealHiddenOnPullUp = false;
+let _viewTransitioning = false;
 
 function consumeSheetAnim() { const a = _pendingSheetAnim; _pendingSheetAnim = ''; return a; }
 function consumeDayPreviewAnim() { const a = _pendingDayPreviewAnim; _pendingDayPreviewAnim = ''; return a; }
@@ -602,6 +604,7 @@ function consumeUpdatedStatKey() { const k = _justUpdatedStatKey; _justUpdatedSt
 function consumeUpdatedStatDir() { const d = _justUpdatedStatDir; _justUpdatedStatDir = 'up'; return d; }
 function consumeShookStatKey() { const k = _justShookStatKey; _justShookStatKey = null; return k; }
 function consumeAnimateCards() { const v = _animateCardsNextRender; _animateCardsNextRender = false; return v; }
+function consumeFlipCards() { const v = _flipCardsNextRender; _flipCardsNextRender = false; return v; }
 function consumeRevealHiddenOnPullUp() { const v = _revealHiddenOnPullUp; _revealHiddenOnPullUp = false; return v; }
 
 window.dismissSplash = () => {
@@ -1079,6 +1082,32 @@ window.setMobileUniTab = (t) => {
 };
 
 window.selectDate = (dateStr, sourceEl) => {
+  const fromMonthToDay = Boolean(dateStr && !state.selectedDate && !_revealHiddenOnPullUp);
+  if (fromMonthToDay) {
+    if (_viewTransitioning) return;
+    const commitSelect = () => {
+      _viewTransitioning = false;
+      _pendingExpandRect = null;
+      _pendingSheetAnim = 'anim-fade-in';
+      _animateCardsNextRender = false;
+      _flipCardsNextRender = true;
+      state.selectedDate = dateStr;
+      if (window.history && window.history.pushState) {
+        try { window.history.pushState({ velloraView: 'daily', dateStr }, ''); } catch (e) {}
+      }
+      render();
+    };
+    const mainEl = typeof document !== 'undefined' ? document.querySelector('main') : null;
+    if (mainEl && !prefersReducedMotionNow()) {
+      _viewTransitioning = true;
+      mainEl.classList.add('anim-view-fade-out');
+      setTimeout(commitSelect, 160);
+      return;
+    }
+    commitSelect();
+    return;
+  }
+
   if (dateStr && sourceEl && sourceEl.getBoundingClientRect) {
     const rect = sourceEl.getBoundingClientRect();
     _pendingExpandRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
@@ -1884,14 +1913,50 @@ window.onPtrTouchEnd = () => {
   }
 };
 
-// Collapsing Sub-Header binder (called after render)
+// Collapsing Sub-Header & Scroll Progress Bar binder (called after render)
+function bindScrollProgressBars() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('[data-scroll-key]').forEach(scroller => {
+    const key = scroller.getAttribute('data-scroll-key');
+    if (!key) return;
+    let track = document.querySelector(`[data-progress-for="${key}"]`);
+    if (!track && scroller.parentNode) {
+      track = document.createElement('div');
+      track.className = 'vellora-scroll-progress mb-1.5';
+      track.setAttribute('data-progress-for', key);
+      track.innerHTML = '<div class="vellora-scroll-progress-bar"></div>';
+      scroller.parentNode.insertBefore(track, scroller);
+    }
+    if (!track) return;
+    const bar = track.querySelector('.vellora-scroll-progress-bar');
+    if (!bar) return;
+    const update = () => {
+      const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+      if (maxScroll <= 8) {
+        track.classList.remove('is-visible');
+        bar.style.transform = 'scaleX(0)';
+        return;
+      }
+      track.classList.add('is-visible');
+      const ratio = Math.max(0.04, Math.min(1, scroller.scrollTop / maxScroll));
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+    update();
+    scroller.addEventListener('scroll', update, { passive: true });
+  });
+}
+
 function bindCollapsibleHeaders() {
   if (typeof document === 'undefined') return;
   document.querySelectorAll('[data-scroll-key="daily-schedule"], [data-scroll-key="agenda"]').forEach(scroller => {
     const header = scroller.previousElementSibling;
-    if (!header || !header.classList.contains('vellora-collapsible-header')) return;
-    const sync = () => header.classList.toggle('is-collapsed', scroller.scrollTop > 18);
+    const targetHeader = (header && header.classList.contains('vellora-scroll-progress'))
+      ? header.previousElementSibling
+      : header;
+    if (!targetHeader || !targetHeader.classList.contains('vellora-collapsible-header')) return;
+    const sync = () => targetHeader.classList.toggle('is-collapsed', scroller.scrollTop > 18);
     sync();
     scroller.addEventListener('scroll', sync, { passive: true });
   });
+  bindScrollProgressBars();
 }
