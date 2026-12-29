@@ -76,14 +76,14 @@ function renderScheduleCardHtml(it) {
             </div>
           </div>
           <div class="text-sm sm:text-base font-bold text-[#231F1C] mt-1 leading-snug">${escapeHtml(it.title)}</div>
-          ${it.location && (!formattedMemo || !formattedMemo.includes(it.location)) ? `
+          ${it.location ? `
             <button type="button" onclick="openLocationInMaps('${escapeHtml(it.location).replace(/'/g, '&#39;')}', event)" title="Googleマップで開く"
               class="mt-1 text-xs text-[#2B5B84] hover:underline flex items-center gap-1 break-words text-left">
               <span class="shrink-0 opacity-85">${ICONS.place}</span>
               <span>${escapeHtml(it.location)}</span>
             </button>
           ` : ''}
-          ${formattedMemo ? `
+          ${formattedMemo && formattedMemo !== (it.location || '').trim() ? `
             <p class="mt-1.5 text-xs text-[#2B2622] leading-relaxed bg-[#F4EFE7] px-3 py-2 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap break-words">${escapeHtml(formattedMemo)}</p>
           ` : ''}
         </div>
@@ -385,7 +385,7 @@ function renderCalendarBody(isPortrait) {
                   </button>
                   <button type="button" onclick="selectDate('${dStr}')" class="text-[11px] font-semibold text-[#38322D] hover:underline">ノート</button>
                 </div>
-                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr, false, false, isToday, false, isToday && isUpcomingSection)}</div>
+                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr, shouldAnimateCards, false, isToday, false, isToday && isUpcomingSection)}</div>
               </div>
             `;
           }).join('');
