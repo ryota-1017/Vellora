@@ -336,7 +336,7 @@ function renderCalendarBody(isPortrait) {
   const shouldFlipCards = typeof consumeFlipCards === 'function' ? consumeFlipCards() : false;
   const revealHiddenOnPullUp = consumeRevealHiddenOnPullUp();
   const todayPulse = consumeTodayHighlight();
-  const filterFn = (it) => (state.categoryFilter === 'all' || it.category === state.categoryFilter) && !/睡眠/.test(it.title || '');
+  const filterFn = (it) => (state.categoryFilter === 'all' || it.category === state.categoryFilter) && (state.showSleepOnHome || !/睡眠/.test(it.title || ''));
   const filteredByDate = new Map();
 
   state.items.forEach(it => {
@@ -351,7 +351,7 @@ function renderCalendarBody(isPortrait) {
 
     if (isPortrait) {
       if (state.mobileHomeView === 'agenda') {
-        const monthsAhead = state.agendaMonthsAhead || 2;
+        const monthsAhead = state.agendaMonthsAhead || state.agendaDefaultMonths || 2;
         const anchorDay = TODAY_STR;
         const rangeEnd = shiftDate(anchorDay, monthsAhead * 31);
         const pastStart = shiftDate(anchorDay, -31);
