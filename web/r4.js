@@ -132,7 +132,7 @@ function render() {
         <div class="flex items-center ${isPortrait ? 'gap-1.5' : 'gap-2'} shrink-0">
           ${(() => {
             const nowDt = new Date();
-            const isAtHome = state.appMode === 'calendar' && !state.selectedDate && state.mobileHomeView === 'calendar' && state.currentYear === nowDt.getFullYear() && state.currentMonth === (nowDt.getMonth() + 1) && state.categoryFilter === 'all';
+            const isAtHome = state.appMode === 'calendar' && !state.selectedDate && state.mobileHomeView === (state.mobileDefaultView || 'agenda') && state.currentYear === nowDt.getFullYear() && state.currentMonth === (nowDt.getMonth() + 1) && state.categoryFilter === 'all';
             return `
               <button id="header-home-btn" type="button" onclick="goHome()" title="ホームに戻る (H)" aria-label="ホームに戻る" ${isAtHome ? 'aria-current="page"' : ''}
                 class="${isPortrait ? 'w-8 h-8' : 'w-10 h-10'} rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition ${

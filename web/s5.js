@@ -38,6 +38,10 @@ function loadSavedState() {
       if (saved.categoryOverrides && typeof saved.categoryOverrides === 'object') state.categoryOverrides = saved.categoryOverrides;
       if (Array.isArray(saved.customCategoryRules)) state.customCategoryRules = saved.customCategoryRules;
       if (saved.paperStyle) state.paperStyle = saved.paperStyle;
+      if (saved.mobileDefaultView === 'calendar' || saved.mobileDefaultView === 'agenda') {
+        state.mobileDefaultView = saved.mobileDefaultView;
+        state.mobileHomeView = saved.mobileDefaultView;
+      }
 
       state.items.forEach(it => {
         if (it.title && state.categoryOverrides[it.title]) {
@@ -101,6 +105,7 @@ function saveState() {
       categoryOverrides: state.categoryOverrides,
       customCategoryRules: state.customCategoryRules,
       paperStyle: state.paperStyle,
+      mobileDefaultView: state.mobileDefaultView,
       theme: state.theme
     });
     if (serialized === _lastSavedStateJson) return;
