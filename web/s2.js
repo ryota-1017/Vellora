@@ -1,5 +1,5 @@
 /**
- * s2.js — Date Utilities, App State, Holidays, Weekly Review, Timetable Analyzer, Gestures, Shortcuts & Notifications
+ * s2.js — Date Utilities, App State, Timetable Analyzer, Gestures, Shortcuts & Notifications
  */
 
 function formatDateKey(y, m, d) {
@@ -48,6 +48,7 @@ const EMAIL_STORAGE = 'folio_google_email';
 const ACCOUNT_LINKS_STORAGE = 'folio_account_links';
 const THEME_STORAGE = 'vellora_theme';
 const LEGACY_THEME_STORAGE = 'folio_theme';
+const MOBILE_DEFAULT_VIEW_STORAGE = 'vellora_mobile_default_view';
 const DRIVE_FILE_NAME = 'folio-planner-data.json';
 
 const APP_VERSION = '1.2.0';
@@ -59,7 +60,9 @@ const state = {
   appMode: 'calendar',
   selectedDate: null,
   selectedMobileDay: TODAY_STR,
-  mobileHomeView: 'calendar',
+  mobileDefaultView: localStorage.getItem(MOBILE_DEFAULT_VIEW_STORAGE) || 'agenda',
+  mobileHomeView: localStorage.getItem(MOBILE_DEFAULT_VIEW_STORAGE) || 'agenda',
+  agendaMonthsAhead: 2,
   showPastAgenda: false,
   mobileDailyTab: 'schedule',
   mobileUniTab: 'timetable',
@@ -122,6 +125,60 @@ function getDayName(dateStr) {
   const dt = new Date(y, m - 1, d);
   return ['Sunday・日', 'Monday・月', 'Tuesday・火', 'Wednesday・水', 'Thursday・木', 'Friday・金', 'Saturday・土'][dt.getDay()];
 }
+
+function formatTransitionDateLabel(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()];
+  return `${y}/${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')} ${dow}`;
+}
+
+function isAndroidApp() {
+  return typeof window !== 'undefined' && Boolean(window.VelloraNative);
+}
+
+window.openLocationInMaps = (locationText, evt) => {
+  if (evt && evt.stopPropagation) evt.stopPropagation();
+  const loc = String(locationText || '').trim();
+  if (!loc) return;
+  if (isAndroidApp()) {
+    window.location.href = `geo:0,0?q=${encodeURIComponent(loc)}`;
+  } else {
+    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`, '_blank', 'noopener,noreferrer');
+  }
+};
+
+window.openExternalApp = (target, evt) => {
+  if (evt && evt.stopPropagation) evt.stopPropagation();
+  const urls = {
+    gcal: 'https://calendar.google.com/',
+    gtasks: 'https://tasks.google.com/'
+  };
+  const url = urls[target];
+  if (!url) return;
+  if (isAndroidApp()) {
+    window.location.href = url;
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+};
+
+window.setMobileDefaultView = (view) => {
+  const next = view === 'calendar' ? 'calendar' : 'agenda';
+  state.mobileDefaultView = next;
+  localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, next);
+  state.mobileHomeView = next;
+  if (next === 'agenda') {
+    state.agendaMonthsAhead = 2;
+    _shouldScrollAgendaToNow = true;
+  }
+  render();
+};
+
+window.loadMoreAgenda = () => {
+  state.agendaMonthsAhead = (state.agendaMonthsAhead || 2) + 2;
+  render();
+};
 
 function getCalendarWeeks(year, month) {
   const firstDay = new Date(year, month - 1, 1);
@@ -593,6 +650,7 @@ let _animateCardsNextRender = true;
 let _flipCardsNextRender = false;
 let _revealHiddenOnPullUp = false;
 let _viewTransitioning = false;
+let _shouldScrollAgendaToNow = true;
 
 function consumeSheetAnim() { const a = _pendingSheetAnim; _pendingSheetAnim = ''; return a; }
 function consumeDayPreviewAnim() { const a = _pendingDayPreviewAnim; _pendingDayPreviewAnim = ''; return a; }
@@ -789,99 +847,72 @@ window.setTheme = (mode, evt) => {
   applyTheme();
 };
 
-// Mobile bottom sheet pull-up gesture
+// Mobile bottom sheet pull-up gesture (clean fade-out -> "YYYY/MM/DD ddd" date splash -> daily view)
 let _boundaryStartY = 0;
 let _boundaryStartTime = 0;
 let _boundaryActive = false;
-let _boundaryDragging = false;
+let _boundaryFaded = false;
 let _boundaryLaunched = false;
-let _boundaryStartTop = 0;
 
-function resetBoundarySheetStyle(sheet, cal) {
-  if (sheet) {
-    sheet.classList.remove('mobile-sheet-dragging');
-    sheet.style.position = '';
-    sheet.style.top = '';
-    sheet.style.left = '';
-    sheet.style.right = '';
-    sheet.style.bottom = '';
-    sheet.style.zIndex = '';
-    sheet.style.paddingLeft = '';
-    sheet.style.paddingRight = '';
-    sheet.style.willChange = '';
-    sheet.style.transition = '';
-    sheet.style.transform = '';
+function showDayTransitionOverlay(dateStr) {
+  if (typeof document === 'undefined' || !document.body) return null;
+  let el = document.getElementById('vellora-day-transition');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'vellora-day-transition';
+    document.body.appendChild(el);
   }
-  if (cal) {
-    cal.style.flex = '';
-    cal.style.height = '';
-    cal.style.willChange = '';
-    cal.style.transition = '';
-    cal.style.transform = '';
-    cal.style.opacity = '';
-  }
+  const label = formatTransitionDateLabel(dateStr);
+  const holiday = typeof getJapaneseHolidayName === 'function' ? getJapaneseHolidayName(dateStr) : '';
+  el.innerHTML = `
+    <div class="vellora-date-transition-label text-center px-6">
+      <div class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">${escapeHtml(label)}</div>
+      ${holiday ? `<div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full bg-[#F9E4E2] text-[#8C2D25] text-xs font-bold">${escapeHtml(holiday)}</div>` : ''}
+    </div>
+  `;
+  requestAnimationFrame(() => { el.classList.add('is-active'); });
+  return el;
 }
 
-function enterBoundaryDragMode(sheet) {
+function hideDayTransitionOverlay(immediate = false) {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('vellora-day-transition');
+  if (!el) return;
+  if (immediate) { el.remove(); return; }
+  el.classList.remove('is-active');
+  setTimeout(() => { if (el && el.parentNode) el.remove(); }, 240);
+}
+
+function setHomePullFade(hidden) {
   const container = document.getElementById('mobile-home-container');
-  const cal = document.getElementById('mobile-home-cal');
-  if (!sheet || !container) return false;
-  const cRect = container.getBoundingClientRect();
-  const sRect = sheet.getBoundingClientRect();
-  _boundaryStartTop = Math.max(40, sRect.top - cRect.top);
-
-  // Lock calendar height before lifting sheet out of flex flow so it never stretches
-  if (cal) {
-    const calRect = cal.getBoundingClientRect();
-    cal.style.flex = 'none';
-    cal.style.height = `${calRect.height}px`;
-    cal.style.transformOrigin = 'center top';
-    cal.style.willChange = 'transform, opacity';
-  }
-
-  sheet.classList.add('mobile-sheet-dragging');
-  sheet.style.position = 'absolute';
-  sheet.style.top = '0px';
-  sheet.style.left = '0px';
-  sheet.style.right = '0px';
-  sheet.style.bottom = '0px';
-  sheet.style.zIndex = '35';
-  sheet.style.paddingLeft = '12px';
-  sheet.style.paddingRight = '12px';
-  sheet.style.willChange = 'transform';
-  sheet.style.transition = 'none';
-  sheet.style.transform = `translateY(${_boundaryStartTop}px)`;
-  return true;
+  if (!container) return;
+  container.style.transition = 'opacity 0.16s ease';
+  container.style.opacity = hidden ? '0' : '1';
 }
 
 function launchSheetToFull(activeDay) {
   if (_boundaryLaunched) return;
   _boundaryLaunched = true;
   _boundaryActive = false;
-  const sheet = document.getElementById('mobile-home-sheet');
-  const cal = document.getElementById('mobile-home-cal');
-  if (sheet && !_boundaryDragging) {
-    enterBoundaryDragMode(sheet);
-    sheet.getBoundingClientRect();
-  }
-  _boundaryDragging = false;
-  if (sheet) {
-    sheet.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)';
-    sheet.style.transform = 'translateY(0px)';
-  }
-  if (cal) {
-    cal.style.willChange = 'transform, opacity';
-    cal.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease';
-    cal.style.transform = 'scale(0.94)';
-    cal.style.opacity = '0';
-  }
+  _boundaryFaded = false;
+  if (typeof triggerHaptic === 'function') triggerHaptic(10);
+  setHomePullFade(true);
+  showDayTransitionOverlay(activeDay);
   setTimeout(() => {
     _pendingSheetAnim = 'none';
     _animateCardsNextRender = false;
+    _flipCardsNextRender = false;
     _revealHiddenOnPullUp = true;
-    _boundaryLaunched = false;
-    window.selectDate(activeDay);
-  }, 255);
+    state.selectedDate = activeDay;
+    if (window.history && window.history.pushState) {
+      try { window.history.pushState({ velloraView: 'daily', dateStr: activeDay }, ''); } catch (e) {}
+    }
+    render();
+    setTimeout(() => {
+      hideDayTransitionOverlay(false);
+      _boundaryLaunched = false;
+    }, 260);
+  }, 220);
 }
 
 window.onBoundaryTouchStart = (e) => {
@@ -894,37 +925,22 @@ window.onBoundaryTouchStart = (e) => {
   _boundaryStartY = e.touches[0].clientY;
   _boundaryStartTime = Date.now();
   _boundaryActive = true;
-  _boundaryDragging = false;
+  _boundaryFaded = false;
 };
 
 window.onBoundaryTouchMove = (e, activeDay) => {
   if (!_boundaryActive || _boundaryLaunched || !e.touches || e.touches.length !== 1) return;
   const dy = e.touches[0].clientY - _boundaryStartY;
-  const sheet = document.getElementById('mobile-home-sheet');
-  const cal = document.getElementById('mobile-home-cal');
-  if (dy < -8 && sheet) {
+  if (dy < -10) {
     if (e.cancelable) e.preventDefault();
-    if (!_boundaryDragging) {
-      _boundaryDragging = enterBoundaryDragMode(sheet);
+    if (!_boundaryFaded) {
+      _boundaryFaded = true;
+      setHomePullFade(true);
+      if (activeDay) showDayTransitionOverlay(activeDay);
     }
-    const currentY = Math.max(0, _boundaryStartTop + dy);
-    const progress = Math.min(1, Math.abs(dy) / Math.max(1, _boundaryStartTop));
-    const autoThreshold = Math.min(140, Math.max(84, Math.round(_boundaryStartTop * 0.30)));
-    sheet.style.transition = 'none';
-    sheet.style.transform = `translateY(${currentY}px)`;
-    if (cal) {
-      cal.style.transition = 'none';
-      cal.style.transform = `scale(${1 - progress * 0.06})`;
-      cal.style.opacity = String(Math.max(0.25, 1 - progress * 0.75));
-    }
-    if (dy <= -autoThreshold && activeDay) {
+    if (dy <= -46 && activeDay) {
       launchSheetToFull(activeDay);
     }
-  } else if (dy > 8 && !_boundaryDragging && sheet) {
-    // Rubber-band downward resistance on bottom sheet
-    const damped = Math.min(28, dy / (1 + dy * 0.028));
-    sheet.style.transition = 'none';
-    sheet.style.transform = `translateY(${damped}px)`;
   }
 };
 
@@ -934,33 +950,12 @@ window.onBoundaryTouchEnd = (e, activeDay) => {
   const dy = e.changedTouches[0].clientY - _boundaryStartY;
   const dt = Math.max(1, Date.now() - _boundaryStartTime);
   const velocity = -dy / dt;
-  const sheet = document.getElementById('mobile-home-sheet');
-  const cal = document.getElementById('mobile-home-cal');
-  if (dy < -38 || (dy < -18 && velocity > 0.35)) {
+  if (dy < -28 || (dy < -14 && velocity > 0.3)) {
     launchSheetToFull(activeDay);
-  } else if (_boundaryDragging) {
-    _boundaryDragging = false;
-    if (sheet) {
-      sheet.style.transition = 'transform 0.28s cubic-bezier(0.34, 1.32, 0.64, 1)';
-      sheet.style.transform = `translateY(${_boundaryStartTop}px)`;
-    }
-    if (cal) {
-      cal.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease';
-      cal.style.transform = 'scale(1)';
-      cal.style.opacity = '1';
-    }
-    setTimeout(() => {
-      if (!_boundaryActive && !_boundaryLaunched) resetBoundarySheetStyle(sheet, cal);
-    }, 290);
-  } else if (sheet && sheet.style.transform) {
-    sheet.style.transition = 'transform 0.32s cubic-bezier(0.34, 1.45, 0.64, 1)';
-    sheet.style.transform = 'translateY(0px)';
-    setTimeout(() => {
-      if (!_boundaryActive && !_boundaryLaunched && sheet) {
-        sheet.style.transition = '';
-        sheet.style.transform = '';
-      }
-    }, 330);
+  } else if (_boundaryFaded) {
+    _boundaryFaded = false;
+    hideDayTransitionOverlay(false);
+    setHomePullFade(false);
   }
 };
 
@@ -1069,6 +1064,10 @@ window.setMobileDailyTab = (t) => {
 window.toggleMobileHomeView = () => {
   state.mobileHomeView = state.mobileHomeView === 'calendar' ? 'agenda' : 'calendar';
   state.showPastAgenda = false;
+  if (state.mobileHomeView === 'agenda') {
+    state.agendaMonthsAhead = 2;
+    _shouldScrollAgendaToNow = true;
+  }
   _pendingSheetAnim = 'anim-mode-pop';
   _animateCardsNextRender = true;
   render();
@@ -1184,7 +1183,9 @@ window.goHome = () => {
   state.currentMonth = now.getMonth() + 1;
   state.appMode = 'calendar';
   state.selectedDate = null;
-  state.mobileHomeView = 'calendar';
+  state.mobileHomeView = state.mobileDefaultView || 'agenda';
+  state.agendaMonthsAhead = 2;
+  if (state.mobileHomeView === 'agenda') _shouldScrollAgendaToNow = true;
   state.selectedMobileDay = TODAY_STR;
   state.categoryFilter = 'all';
   _pendingSheetAnim = 'anim-cal-reveal';
@@ -1564,7 +1565,7 @@ window.selectNewCategory = (cat) => {
 };
 
 // ==========================================================================
-// Micro-Interactions: Ripple, Haptics, Shake, Like Burst, Confetti, Swipe Actions,
+// Micro-Interactions: Ripple, Shake, Like Burst, Confetti, Swipe Actions,
 // Long-Press Context Menu, Pull-to-Refresh & Collapsing Header
 // ==========================================================================
 
@@ -1959,4 +1960,17 @@ function bindCollapsibleHeaders() {
     scroller.addEventListener('scroll', sync, { passive: true });
   });
   bindScrollProgressBars();
+  if (_shouldScrollAgendaToNow) {
+    const agendaScroller = document.querySelector('[data-scroll-key="agenda"]');
+    if (agendaScroller) {
+      _shouldScrollAgendaToNow = false;
+      const anchor = agendaScroller.querySelector('[data-agenda-now-anchor="1"]');
+      if (anchor) {
+        const sRect = agendaScroller.getBoundingClientRect();
+        const aRect = anchor.getBoundingClientRect();
+        const targetTop = Math.max(0, agendaScroller.scrollTop + (aRect.top - sRect.top) - 4);
+        agendaScroller.scrollTop = targetTop;
+      }
+    }
+  }
 }
