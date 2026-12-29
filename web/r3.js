@@ -1,5 +1,5 @@
 /**
- * r3.js — Modals (Add/Edit, Course, Sync, Settings, IME-Safe Search, Weekly Review, Audit, Detail, School Day)
+ * r3.js — Modals (Add/Edit, Course, Sync, Settings, IME-Safe Search, Audit, Detail, School Day)
  */
 
 function highlightSearchMatch(text, query) {
@@ -22,6 +22,8 @@ function renderSearchResultsHtml() {
     { label: state.appMode === 'calendar' ? '大学モードへ切替' : 'カレンダーモードへ切替', hint: 'Mode', icon: state.appMode === 'calendar' ? ICONS.school : ICONS.calendar_month, action: `closeModal(true); setAppMode('${state.appMode === 'calendar' ? 'university' : 'calendar'}');` },
     { label: state.theme === 'dark' ? 'ライトテーマに切替' : 'ダークテーマに切替', hint: 'Theme', icon: ICONS.auto_awesome, action: `closeModal(true); setTheme('${state.theme === 'dark' ? 'light' : 'dark'}', event);` },
     { label: 'Googleドライブと同期', hint: 'Sync', icon: ICONS.sync, action: "closeModal(true); handleSyncClick();" },
+    { label: 'Googleカレンダーを開く', hint: 'Cal', icon: ICONS.open_in_new, action: "closeModal(true); openExternalApp('gcal');" },
+    { label: 'Google ToDoを開く', hint: 'ToDo', icon: ICONS.check, action: "closeModal(true); openExternalApp('gtasks');" },
     { label: '設定を開く', hint: 'Settings', icon: ICONS.tune, action: "closeModal(true); openModal('settings');" }
   ];
 
@@ -424,6 +426,36 @@ function renderModalHtml() {
             </div>
 
             <div class="pt-2 border-t grid-hairline">
+              <div class="font-semibold text-[#38322D] mb-1.5">スマホ縦型の初期表示</div>
+              <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+                <button type="button" onclick="setMobileDefaultView('agenda')"
+                  class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${(state.mobileDefaultView || 'agenda') === 'agenda' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+                  スケジュール順
+                </button>
+                <button type="button" onclick="setMobileDefaultView('calendar')"
+                  class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${state.mobileDefaultView === 'calendar' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+                  月間カレンダー
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t grid-hairline">
+              <div class="font-semibold text-[#38322D] mb-1.5">元のカレンダー・ToDo を開く</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="openExternalApp('gcal', event)"
+                  class="px-3.5 h-9 rounded-full pill-thumb text-[#2B5B84] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+                  ${ICONS.calendar_month}
+                  <span>Googleカレンダー</span>
+                </button>
+                <button type="button" onclick="openExternalApp('gtasks', event)"
+                  class="px-3.5 h-9 rounded-full pill-thumb text-[#244E32] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+                  ${ICONS.check}
+                  <span>Google ToDo</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t grid-hairline">
               <div class="font-semibold text-[#38322D] mb-1.5">自動カテゴリー分類ルール（キーワード指定）</div>
               <div class="flex items-center gap-1.5 mb-2">
                 <input id="rule-keyword-input" type="text" placeholder="例: 睡眠, 塾, 部活"
@@ -733,7 +765,21 @@ function renderModalHtml() {
                 <div class="text-xs font-medium text-[#38322D] mt-1.5">
                   ${escapeHtml(it.date.replace(/-/g, '.'))}（${getDayName(it.date).split('・')[1] || ''}） ${it.startTime ? `${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}` : '終日'}
                 </div>
-                ${it.location ? `<div class="text-xs text-[#4A6A8A] mt-1 flex items-center gap-1">${ICONS.place}<span>${escapeHtml(it.location)}</span></div>` : ''}
+                ${it.location ? `
+                  <button type="button" onclick="openLocationInMaps('${escapeHtml(it.location).replace(/'/g, '&#39;')}', event)" title="Googleマップで開く"
+                    class="text-xs text-[#2B5B84] hover:underline mt-1.5 flex items-center gap-1 text-left font-medium">
+                    ${ICONS.place}<span>${escapeHtml(it.location)}</span>
+                    <span class="text-[10px] opacity-75 ml-0.5">（マップ）</span>
+                  </button>
+                ` : ''}
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  <button type="button" onclick="openExternalApp('gcal', event)" class="px-2.5 py-1 rounded-full bg-[#EFECE6] hover:bg-[#E5DFD5] text-[10px] font-semibold text-[#2B5B84] inline-flex items-center gap-1 transition">
+                    ${ICONS.open_in_new}<span>Googleカレンダー</span>
+                  </button>
+                  <button type="button" onclick="openExternalApp('gtasks', event)" class="px-2.5 py-1 rounded-full bg-[#EFECE6] hover:bg-[#E5DFD5] text-[10px] font-semibold text-[#244E32] inline-flex items-center gap-1 transition">
+                    ${ICONS.open_in_new}<span>Google ToDo</span>
+                  </button>
+                </div>
               </div>
               <div>
                 <div class="text-[11px] font-semibold text-[#38322D] mb-1.5">カテゴリーを変更（同じ予定名にも自動適用）</div>
