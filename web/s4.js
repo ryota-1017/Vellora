@@ -324,6 +324,14 @@ window.syncWithGoogleDrive = async (silent = false) => {
             state.mobileDefaultView = remoteData.mobileDefaultView;
             localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, state.mobileDefaultView);
           }
+          if ([1, 2, 3].includes(Number(remoteData.agendaDefaultMonths))) {
+            state.agendaDefaultMonths = Number(remoteData.agendaDefaultMonths);
+            localStorage.setItem(AGENDA_DEFAULT_MONTHS_STORAGE, String(state.agendaDefaultMonths));
+          }
+          if (typeof remoteData.showSleepOnHome === 'boolean') {
+            state.showSleepOnHome = remoteData.showSleepOnHome;
+            localStorage.setItem(SHOW_SLEEP_ON_HOME_STORAGE, state.showSleepOnHome ? '1' : '0');
+          }
         }
         await uploadToGoogleDrive(true);
       } else {
@@ -388,6 +396,8 @@ async function uploadToGoogleDrive(silent) {
     geminiApiKeyUpdatedAt: localStorage.getItem('folio_gemini_api_key_updated_at') || '',
     paperStyle: state.paperStyle,
     mobileDefaultView: state.mobileDefaultView,
+    agendaDefaultMonths: state.agendaDefaultMonths,
+    showSleepOnHome: state.showSleepOnHome,
     theme: state.theme,
     updatedAt: new Date().toISOString()
   }, null, 2);
@@ -436,6 +446,8 @@ window.exportBackupJson = () => {
     categoryOverrides: state.categoryOverrides,
     paperStyle: state.paperStyle,
     mobileDefaultView: state.mobileDefaultView,
+    agendaDefaultMonths: state.agendaDefaultMonths,
+    showSleepOnHome: state.showSleepOnHome,
     theme: state.theme
   }, null, 2);
   const blob = new Blob([payload], { type: 'application/json' });
@@ -465,6 +477,15 @@ window.importBackupJson = (e) => {
       if (data.mobileDefaultView === 'calendar' || data.mobileDefaultView === 'agenda') {
         state.mobileDefaultView = data.mobileDefaultView;
         localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, state.mobileDefaultView);
+      }
+      if ([1, 2, 3].includes(Number(data.agendaDefaultMonths))) {
+        state.agendaDefaultMonths = Number(data.agendaDefaultMonths);
+        state.agendaMonthsAhead = state.agendaDefaultMonths;
+        localStorage.setItem(AGENDA_DEFAULT_MONTHS_STORAGE, String(state.agendaDefaultMonths));
+      }
+      if (typeof data.showSleepOnHome === 'boolean') {
+        state.showSleepOnHome = data.showSleepOnHome;
+        localStorage.setItem(SHOW_SLEEP_ON_HOME_STORAGE, state.showSleepOnHome ? '1' : '0');
       }
       if (data.theme === 'dark' || data.theme === 'light') {
         state.theme = data.theme;
