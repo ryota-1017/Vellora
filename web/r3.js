@@ -24,6 +24,7 @@ function renderSearchResultsHtml() {
     { label: 'Googleドライブと同期', hint: 'Sync', icon: ICONS.sync, action: "closeModal(true); handleSyncClick();" },
     { label: 'Googleカレンダーを開く', hint: 'Cal', icon: ICONS.open_in_new, action: "closeModal(true); openExternalApp('gcal');" },
     { label: 'Google ToDoを開く', hint: 'ToDo', icon: ICONS.check, action: "closeModal(true); openExternalApp('gtasks');" },
+    ...(state.passkeyLockEnabled ? [{ label: '今すぐ画面をロック', hint: 'Lock', icon: ICONS.tune, action: "closeModal(true); lockAppNow();" }] : []),
     { label: '設定を開く', hint: 'Settings', icon: ICONS.tune, action: "closeModal(true); openModal('settings');" }
   ];
 
@@ -403,174 +404,306 @@ function renderModalHtml() {
       </div>
     `;
   } else if (state.modal === 'settings') {
+    const activeTab = state.settingsTab || 'display';
+    const passkeySupported = typeof isPasskeySupported === 'function' ? isPasskeySupported() : false;
+    const passkeyBadge = state.passkeyLockEnabled
+      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5EFE8] text-[#244E32]">有効</span>'
+      : state.passkeyCredId
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EFECE6] text-[#47413B]">登録済・OFF</span>'
+        : passkeySupported
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EFECE6] text-[#47413B]">未登録</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F9E4E2] text-[#8C2D25]">非対応環境</span>';
+
+    const settingsTabBodyHtml = activeTab === 'display' ? `
+      <div class="space-y-3.5 anim-fade-in">
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">外観テーマ</div>
+          <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+            <button type="button" onclick="setTheme('light', event)"
+              class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme !== 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              ライト
+            </button>
+            <button type="button" onclick="setTheme('dark', event)"
+              class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme === 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              ダーク
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">Daily Note 用紙スタイル</div>
+          <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+            <button type="button" onclick="if(state.paperStyle!=='ruled') togglePaperStyle()"
+              class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.paperStyle === 'ruled' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              罫線
+            </button>
+            <button type="button" onclick="if(state.paperStyle!=='dots') togglePaperStyle()"
+              class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.paperStyle === 'dots' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              ドット方眼
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">スマホ縦型の初期表示</div>
+          <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+            <button type="button" onclick="setMobileDefaultView('agenda')"
+              class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${(state.mobileDefaultView || 'agenda') === 'agenda' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              スケジュール順
+            </button>
+            <button type="button" onclick="setMobileDefaultView('calendar')"
+              class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${state.mobileDefaultView === 'calendar' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+              月間カレンダー
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">スケジュール順の初期表示期間</div>
+          <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+            ${[1, 2, 3].map(m => `
+              <button type="button" onclick="setAgendaDefaultMonths(${m})"
+                class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${(state.agendaDefaultMonths || 2) === m ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+                以降${m}ヶ月
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+          <div>
+            <div class="font-semibold text-[#231F1C]">睡眠予定をホームに表示</div>
+            <div class="text-[10px] text-[#47413B]">OFF時は月間・スケジュール順から睡眠を非表示</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${state.showSleepOnHome ? 'true' : 'false'}" data-checked="${state.showSleepOnHome ? 'true' : 'false'}" onclick="toggleShowSleepOnHome()" class="vellora-toggle" title="睡眠表示ON/OFF">
+            <span class="vellora-toggle-thumb"></span>
+          </button>
+        </div>
+      </div>
+    ` : activeTab === 'security' ? `
+      <div class="space-y-3.5 anim-fade-in">
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-[#231F1C]">パスキーで起動後に本人確認</span>
+                ${passkeyBadge}
+              </div>
+              <div class="text-[10px] text-[#47413B] mt-0.5">指紋・顔認証・端末PINで起動時にロック解除します</div>
+            </div>
+            <button type="button" role="switch" aria-checked="${state.passkeyLockEnabled ? 'true' : 'false'}" data-checked="${state.passkeyLockEnabled ? 'true' : 'false'}" onclick="togglePasskeyLock()" ${state.passkeyBusy ? 'disabled' : ''} class="vellora-toggle" title="パスキーロックON/OFF">
+              <span class="vellora-toggle-thumb"></span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1 border-t grid-hairline">
+            <button type="button" onclick="registerPasskeyLock()" ${state.passkeyBusy ? 'disabled' : ''}
+              class="px-3.5 h-8 rounded-full pill-thumb text-[#231F1C] text-[11px] font-semibold hover:scale-105 transition flex items-center gap-1.5">
+              ${state.passkeyBusy ? '<span class="vellora-spinner"></span>' : ''}
+              <span>${state.passkeyCredId ? 'パスキーを再登録' : 'パスキーを登録'}</span>
+            </button>
+            ${state.passkeyLockEnabled ? `
+              <button type="button" onclick="lockAppNow()"
+                class="px-3.5 h-8 rounded-full bg-[#231F1C] text-white text-[11px] font-semibold hover:opacity-90 transition">
+                今すぐロック
+              </button>
+            ` : ''}
+            ${state.passkeyCredId ? `
+              <button type="button" onclick="removePasskeyLock()"
+                class="px-3 h-8 rounded-full bg-[#F9E4E2] text-[#8C2D25] text-[11px] font-semibold hover:opacity-90 transition">
+                削除
+              </button>
+            ` : ''}
+          </div>
+
+          ${state.passkeyCredId ? `
+            <div class="pt-2 border-t grid-hairline space-y-1.5">
+              <div class="text-[11px] font-semibold text-[#38322D]">自動再ロックのタイミング</div>
+              <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
+                ${[
+                  { id: 'startup', label: '起動時のみ' },
+                  { id: '1min', label: '1分離脱' },
+                  { id: '5min', label: '5分離脱' }
+                ].map(opt => `
+                  <button type="button" onclick="setPasskeyRelockMode('${opt.id}')"
+                    class="px-3 h-7 rounded-full text-[11px] font-semibold transition-all ${(state.passkeyRelockMode || 'startup') === opt.id ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+                    ${opt.label}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
+          <div>
+            <div class="font-semibold text-[#231F1C]">予定15分前リマインダー通知</div>
+            <div class="text-[10px] text-[#47413B]">開始15分前にOS通知でお知らせ</div>
+          </div>
+          <button type="button" role="switch" aria-checked="${state.notificationsEnabled ? 'true' : 'false'}" data-checked="${state.notificationsEnabled ? 'true' : 'false'}" onclick="toggleNotifications()" class="vellora-toggle" title="通知ON/OFF切替">
+            <span class="vellora-toggle-thumb"></span>
+          </button>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F9E4E2]/45 border border-[#E5DFD5] flex items-center justify-between gap-3">
+          <div>
+            <div class="font-semibold text-[#8C2D25]">共有端末のデータ保護</div>
+            <div class="text-[10px] text-[#47413B]">この端末のローカルデータをすべて消去します</div>
+          </div>
+          <button type="button" onclick="wipeLocalDeviceData()"
+            class="px-3 py-2 rounded-2xl bg-[#F9E4E2] hover:bg-[#F3D5D2] text-[#8C2D25] text-[11px] font-semibold shrink-0 transition">
+            消去・ログアウト
+          </button>
+        </div>
+      </div>
+    ` : activeTab === 'integrations' ? `
+      <div class="space-y-3.5 anim-fade-in">
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2.5">
+          <div class="font-semibold text-[#231F1C]">元のカレンダー・ToDo を開く</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openExternalApp('gcal', event)"
+              class="px-3.5 h-9 rounded-full pill-thumb text-[#2B5B84] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+              ${ICONS.calendar_month}
+              <span>Googleカレンダー</span>
+            </button>
+            <button type="button" onclick="openExternalApp('gtasks', event)"
+              class="px-3.5 h-9 rounded-full pill-thumb text-[#244E32] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+              ${ICONS.check}
+              <span>Google ToDo</span>
+            </button>
+            <button type="button" onclick="openModal('sync')"
+              class="px-3.5 h-9 rounded-full pill-thumb text-[#231F1C] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
+              ${ICONS.sync}
+              <span>Google同期設定</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">自動カテゴリー分類ルール（キーワード指定）</div>
+          <div class="flex items-center gap-1.5">
+            <input id="rule-keyword-input" type="text" placeholder="例: 睡眠, 塾, 部活"
+              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none" />
+            <select id="rule-category-select" class="px-2.5 py-2 rounded-xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none">
+              <option value="personal">行事・その他</option>
+              <option value="class">学校・授業</option>
+              <option value="deadline">塾・重要手続</option>
+              <option value="parttime">プライベート</option>
+            </select>
+            <button type="button" onclick="addCustomCategoryRule()" class="px-3 py-2 rounded-xl bg-[#231F1C] text-white font-semibold shrink-0">追加</button>
+          </div>
+          ${state.customCategoryRules && state.customCategoryRules.length > 0 ? `
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${state.customCategoryRules.map((r, idx) => {
+                const rSt = CATEGORY_STYLES[r.category] || CATEGORY_STYLES.personal;
+                return `
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${rSt.bg} ${rSt.text}">
+                    <span>${escapeHtml(r.keyword)} → ${rSt.label}</span>
+                    <button type="button" onclick="removeCustomCategoryRule(${idx})" class="hover:opacity-70 ml-0.5">×</button>
+                  </span>
+                `;
+              }).join('')}
+            </div>
+          ` : '<div class="text-[11px] text-[#59524A]">カスタムルールは未登録です</div>'}
+        </div>
+      </div>
+    ` : `
+      <div class="space-y-3.5 anim-fade-in">
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">データバックアップ（JSON）</div>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="exportBackupJson()" title="バックアップを書き出す"
+              class="px-3.5 h-9 rounded-full pill-thumb hover:scale-105 flex items-center gap-1.5 text-[#231F1C] font-semibold transition">
+              ${ICONS.download}<span>書き出し</span>
+            </button>
+            <label title="バックアップを読み込む"
+              class="px-3.5 h-9 rounded-full pill-thumb hover:scale-105 flex items-center gap-1.5 text-[#231F1C] font-semibold cursor-pointer transition">
+              ${ICONS.upload}<span>読み込み</span>
+              <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="font-semibold text-[#231F1C]">ゴミ箱（直近の削除から復元）</div>
+          ${state.trashItems && state.trashItems.length > 0 ? `
+            <div class="space-y-1.5 max-h-32 overflow-y-auto pr-0.5">
+              ${state.trashItems.slice(0, 8).map(tr => `
+                <div class="p-2 rounded-xl bg-white/80 border border-[#E5DFD5] flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-[#231F1C] truncate">${escapeHtml(tr.title)}</div>
+                    <div class="text-[10px] text-[#47413B]">${escapeHtml(tr.date || '')} ${escapeHtml(tr.startTime || '')}</div>
+                  </div>
+                  <button type="button" onclick="restoreTrashedItem('${escapeHtml(tr.id)}')" class="px-2.5 py-1 rounded-full bg-[#231F1C] text-white text-[10px] font-semibold shrink-0">復元</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-[11px] text-[#59524A]">ゴミ箱は空です</div>'}
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-1.5 hidden sm:block">
+          <div class="font-semibold text-[#231F1C]">キーボードショートカット</div>
+          <div class="flex flex-wrap gap-2 text-[11px] text-[#47413B]">
+            <span><span class="kbd-hint">Ctrl+K</span> 検索</span>
+            <span><span class="kbd-hint">N</span> 新規予定</span>
+            <span><span class="kbd-hint">H</span> ホーム</span>
+            <span><span class="kbd-hint">W</span> 週間振り返り</span>
+            <span><span class="kbd-hint">T</span> 今日へ</span>
+            <span><span class="kbd-hint">← / →</span> 月・日移動</span>
+            <span><span class="kbd-hint">Esc</span> 閉じる</span>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-[#231F1C]">バージョン・アップデート</span>
+            <span class="text-[11px] font-semibold text-[#47413B]">Vellora v${APP_VERSION}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="checkGitHubReleaseUpdate(true)"
+              class="px-3 py-2 rounded-2xl pill-thumb text-[#231F1C] text-[11px] font-semibold hover:scale-105 transition">
+              最新バージョンを確認
+            </button>
+            ${state.latestRelease ? `
+              <a href="${escapeHtml(state.latestRelease.url)}" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-2 rounded-2xl bg-[#E5EFE8] text-[#244E32] text-[11px] font-semibold hover:opacity-90 transition">
+                v${escapeHtml(state.latestRelease.version)} をGitHubで開く
+              </a>
+            ` : `
+              <a href="https://github.com/${GITHUB_REPO}/releases" target="_blank" rel="noopener noreferrer"
+                class="px-3 py-2 rounded-2xl bg-white/80 text-[#38322D] text-[11px] font-semibold hover:opacity-90 transition">
+                GitHubリリース一覧
+              </a>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+
     modalHtml = `
       <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
-        <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
-          <div class="flex items-center justify-between pb-4 border-b grid-hairline shrink-0">
+        <div role="dialog" aria-modal="true" aria-label="設定" class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-5 sm:p-6 m3-fab anim-modal-pop flex flex-col max-h-[88vh]">
+          <div class="flex items-center justify-between pb-3 border-b grid-hairline shrink-0">
             <h3 class="text-base font-bold text-[#231F1C]">設定</h3>
             <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
           </div>
-          <div class="mt-4 space-y-4 text-xs flex-1 overflow-y-auto pr-1">
-            <div>
-              <div class="font-semibold text-[#38322D] mb-1.5">外観テーマ</div>
-              <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
-                <button type="button" onclick="setTheme('light', event)"
-                  class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme !== 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
-                  ライト
+          <div class="mt-3 shrink-0">
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-full pill-track" role="tablist" aria-label="設定カテゴリー">
+              ${[
+                { id: 'display', label: '表示' },
+                { id: 'security', label: 'セキュリティ' },
+                { id: 'integrations', label: '連携' },
+                { id: 'data', label: 'データ' }
+              ].map(t => `
+                <button type="button" role="tab" aria-selected="${activeTab === t.id}" onclick="setSettingsTab('${t.id}')"
+                  class="h-8 rounded-full text-[11px] font-semibold transition-all truncate px-1 ${activeTab === t.id ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
+                  ${t.label}
                 </button>
-                <button type="button" onclick="setTheme('dark', event)"
-                  class="px-4 h-8 rounded-full text-xs font-semibold transition-all ${state.theme === 'dark' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
-                  ダーク
-                </button>
-              </div>
+              `).join('')}
             </div>
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="font-semibold text-[#38322D] mb-1.5">スマホ縦型の初期表示</div>
-              <div class="inline-flex items-center pill-track p-1 rounded-full gap-1">
-                <button type="button" onclick="setMobileDefaultView('agenda')"
-                  class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${(state.mobileDefaultView || 'agenda') === 'agenda' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
-                  スケジュール順
-                </button>
-                <button type="button" onclick="setMobileDefaultView('calendar')"
-                  class="px-3.5 h-8 rounded-full text-xs font-semibold transition-all ${state.mobileDefaultView === 'calendar' ? 'pill-thumb text-[#231F1C]' : 'text-[#47413B]'}">
-                  月間カレンダー
-                </button>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="font-semibold text-[#38322D] mb-1.5">元のカレンダー・ToDo を開く</div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="openExternalApp('gcal', event)"
-                  class="px-3.5 h-9 rounded-full pill-thumb text-[#2B5B84] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
-                  ${ICONS.calendar_month}
-                  <span>Googleカレンダー</span>
-                </button>
-                <button type="button" onclick="openExternalApp('gtasks', event)"
-                  class="px-3.5 h-9 rounded-full pill-thumb text-[#244E32] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
-                  ${ICONS.check}
-                  <span>Google ToDo</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="font-semibold text-[#38322D] mb-1.5">自動カテゴリー分類ルール（キーワード指定）</div>
-              <div class="flex items-center gap-1.5 mb-2">
-                <input id="rule-keyword-input" type="text" placeholder="例: 睡眠, 塾, 部活"
-                  class="flex-1 px-3 py-2 rounded-xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none" />
-                <select id="rule-category-select" class="px-2.5 py-2 rounded-xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none">
-                  <option value="personal">行事・その他</option>
-                  <option value="class">学校・授業</option>
-                  <option value="deadline">塾・重要手続</option>
-                  <option value="parttime">プライベート</option>
-                </select>
-                <button type="button" onclick="addCustomCategoryRule()" class="px-3 py-2 rounded-xl bg-[#231F1C] text-white font-semibold shrink-0">追加</button>
-              </div>
-              ${state.customCategoryRules && state.customCategoryRules.length > 0 ? `
-                <div class="flex flex-wrap gap-1.5">
-                  ${state.customCategoryRules.map((r, idx) => {
-                    const rSt = CATEGORY_STYLES[r.category] || CATEGORY_STYLES.personal;
-                    return `
-                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${rSt.bg} ${rSt.text}">
-                        <span>${escapeHtml(r.keyword)} → ${rSt.label}</span>
-                        <button type="button" onclick="removeCustomCategoryRule(${idx})" class="hover:opacity-70 ml-0.5">×</button>
-                      </span>
-                    `;
-                  }).join('')}
-                </div>
-              ` : '<div class="text-[11px] text-[#59524A]">カスタムルールは未登録です</div>'}
-            </div>
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="font-semibold text-[#38322D] mb-2">リマインダー通知・端末管理</div>
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5]">
-                  <div>
-                    <div class="font-semibold text-[#231F1C]">予定15分前リマインダー通知</div>
-                    <div class="text-[10px] text-[#47413B]">開始15分前にOS通知でお知らせ</div>
-                  </div>
-                  <button type="button" role="switch" aria-checked="${state.notificationsEnabled ? 'true' : 'false'}" data-checked="${state.notificationsEnabled ? 'true' : 'false'}" onclick="toggleNotifications()" class="vellora-toggle" title="通知ON/OFF切替">
-                    <span class="vellora-toggle-thumb"></span>
-                  </button>
-                </div>
-                <button type="button" onclick="wipeLocalDeviceData()"
-                  class="px-3 py-2 rounded-2xl bg-[#F9E4E2] hover:bg-[#F3D5D2] text-[#8C2D25] text-[11px] font-semibold transition">
-                  端末データを消去してログアウト
-                </button>
-              </div>
-            </div>
-
-            ${state.trashItems && state.trashItems.length > 0 ? `
-              <div class="pt-2 border-t grid-hairline">
-                <div class="font-semibold text-[#38322D] mb-1.5">ゴミ箱（直近の削除から復元）</div>
-                <div class="space-y-1.5 max-h-28 overflow-y-auto pr-0.5">
-                  ${state.trashItems.slice(0, 8).map(tr => `
-                    <div class="p-2 rounded-xl bg-[#F4EFE7] border border-[#E5DFD5] flex items-center justify-between gap-2">
-                      <div class="min-w-0">
-                        <div class="font-semibold text-[#231F1C] truncate">${escapeHtml(tr.title)}</div>
-                        <div class="text-[10px] text-[#47413B]">${escapeHtml(tr.date || '')} ${escapeHtml(tr.startTime || '')}</div>
-                      </div>
-                      <button type="button" onclick="restoreTrashedItem('${escapeHtml(tr.id)}')" class="px-2.5 py-1 rounded-full bg-[#231F1C] text-white text-[10px] font-semibold shrink-0">復元</button>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="font-semibold text-[#38322D] mb-2">データバックアップ（JSON）</div>
-              <div class="flex items-center gap-3">
-                <button type="button" onclick="exportBackupJson()" title="バックアップを書き出す"
-                  class="w-10 h-10 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] transition">
-                  ${ICONS.download}
-                </button>
-                <label title="バックアップを読み込む"
-                  class="w-10 h-10 rounded-full pill-thumb hover:scale-105 flex items-center justify-center text-[#231F1C] cursor-pointer transition">
-                  ${ICONS.upload}
-                  <input type="file" accept=".json" onchange="importBackupJson(event)" class="hidden" />
-                </label>
-                <span class="text-[11px] text-[#47413B]">手動書き出し / 読み込み</span>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t grid-hairline hidden sm:block">
-              <div class="font-semibold text-[#38322D] mb-1.5">キーボードショートカット</div>
-              <div class="flex flex-wrap gap-2 text-[11px] text-[#47413B]">
-                <span><span class="kbd-hint">Ctrl+K</span> 検索</span>
-                <span><span class="kbd-hint">N</span> 新規予定</span>
-                <span><span class="kbd-hint">H</span> ホーム</span>
-                <span><span class="kbd-hint">W</span> 週間振り返り</span>
-                <span><span class="kbd-hint">T</span> 今日へ</span>
-                <span><span class="kbd-hint">← / →</span> 月・日移動</span>
-                <span><span class="kbd-hint">Esc</span> 閉じる</span>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t grid-hairline">
-              <div class="flex items-center justify-between mb-2">
-                <span class="font-semibold text-[#38322D]">バージョン・アップデート</span>
-                <span class="text-[11px] font-semibold text-[#47413B]">Vellora v${APP_VERSION}</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="checkGitHubReleaseUpdate(true)"
-                  class="px-3 py-2 rounded-2xl pill-thumb text-[#231F1C] text-[11px] font-semibold hover:scale-105 transition">
-                  最新バージョンを確認
-                </button>
-                ${state.latestRelease ? `
-                  <a href="${escapeHtml(state.latestRelease.url)}" target="_blank" rel="noopener noreferrer"
-                    class="px-3 py-2 rounded-2xl bg-[#E5EFE8] text-[#244E32] text-[11px] font-semibold hover:opacity-90 transition">
-                    v${escapeHtml(state.latestRelease.version)} をGitHubで開く
-                  </a>
-                ` : `
-                  <a href="https://github.com/${GITHUB_REPO}/releases" target="_blank" rel="noopener noreferrer"
-                    class="px-3 py-2 rounded-2xl bg-[#F4EFE7] text-[#38322D] text-[11px] font-semibold hover:opacity-90 transition">
-                    GitHubリリース一覧
-                  </a>
-                `}
-              </div>
-            </div>
+          </div>
+          <div class="mt-3.5 text-xs flex-1 overflow-y-auto pr-0.5">
+            ${settingsTabBodyHtml}
           </div>
         </div>
       </div>
