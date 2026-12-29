@@ -1000,6 +1000,52 @@ html[data-theme="dark"] .holiday-label {
   color: #E57A6E;
 }
 
+/* All-Day Event Emphasis (Thicker Border for Instant Recognition) */
+.allday-event-card {
+  border: 2px solid rgba(138, 124, 102, 0.58) !important;
+  box-shadow:
+    0 10px 24px -10px rgba(29, 29, 31, 0.13),
+    0 2px 6px -2px rgba(29, 29, 31, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+html[data-theme="dark"] .allday-event-card {
+  border-color: rgba(218, 194, 158, 0.52) !important;
+}
+.allday-event-chip {
+  border: 1.5px solid currentColor !important;
+  font-weight: 700 !important;
+}
+
+/* Mobile Pull-Up Date Transition Overlay */
+#vellora-day-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(250, 248, 244, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#vellora-day-transition.is-active {
+  opacity: 1;
+}
+html[data-theme="dark"] #vellora-day-transition {
+  background: rgba(21, 21, 23, 0.94);
+}
+@keyframes velloraDateTitleIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.vellora-date-transition-label {
+  animation: velloraDateTitleIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
