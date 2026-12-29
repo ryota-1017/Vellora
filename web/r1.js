@@ -26,6 +26,7 @@ function renderScheduleCardHtml(it) {
   }
 
   const escId = escapeHtml(it.id);
+  const allDayCls = !it.startTime ? 'allday-event-card' : '';
   return `
     <div class="swipe-row" ontouchstart="onCardTouchStart(event, '${escId}')" ontouchmove="onCardTouchMove(event)" ontouchend="onCardTouchEnd(event)" oncontextmenu="openCardContextMenu('${escId}', event.clientX, event.clientY, event)">
       <div class="swipe-row-actions">
@@ -38,7 +39,7 @@ function renderScheduleCardHtml(it) {
           ${ICONS.delete}
         </button>
       </div>
-      <div onclick="handleScheduleCardClick('${escId}')" class="swipe-row-content group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing} ${pastCls} ${isBday ? 'birthday-card' : ''}">
+      <div onclick="handleScheduleCardClick('${escId}')" class="swipe-row-content group relative rounded-[20px] p-3 sm:p-4 transition-all soft-card-3d hover:-translate-y-0.5 flex items-start gap-3 sm:gap-4 cursor-pointer ${liveRing} ${pastCls} ${allDayCls} ${isBday ? 'birthday-card' : ''}">
         <div class="w-12 sm:w-16 shrink-0 pt-0.5 text-right">
           ${isBday && !it.startTime
             ? `<div class="text-base leading-none birthday-cake-icon">🎂</div><div class="text-[10px] font-bold text-[#9E2A4B] mt-0.5">終日</div>`
@@ -76,10 +77,11 @@ function renderScheduleCardHtml(it) {
           </div>
           <div class="text-sm sm:text-base font-bold text-[#231F1C] mt-1 leading-snug">${escapeHtml(it.title)}</div>
           ${it.location && (!formattedMemo || !formattedMemo.includes(it.location)) ? `
-            <div class="mt-1 text-xs text-[#4A6A8A] flex items-center gap-1 break-words">
-              <span class="shrink-0 opacity-80">${ICONS.place}</span>
+            <button type="button" onclick="openLocationInMaps('${escapeHtml(it.location).replace(/'/g, '&#39;')}', event)" title="Googleマップで開く"
+              class="mt-1 text-xs text-[#2B5B84] hover:underline flex items-center gap-1 break-words text-left">
+              <span class="shrink-0 opacity-85">${ICONS.place}</span>
               <span>${escapeHtml(it.location)}</span>
-            </div>
+            </button>
           ` : ''}
           ${formattedMemo ? `
             <p class="mt-1.5 text-xs text-[#2B2622] leading-relaxed bg-[#F4EFE7] px-3 py-2 rounded-2xl border border-[#E5DFD5] whitespace-pre-wrap break-words">${escapeHtml(formattedMemo)}</p>
@@ -213,7 +215,7 @@ function formatGapDuration(mins) {
   return `${m}分`;
 }
 
-function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = false, revealHiddenOnly = false, showTimeline = false, flipCards = false) {
+function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = false, revealHiddenOnly = false, showTimeline = false, flipCards = false, markNowAnchor = false) {
   const isHiddenOnHome = (it) => /睡眠/.test(it.title || '') || (state.categoryFilter !== 'all' && it.category !== state.categoryFilter);
   const classItems = dayItems.filter(it => it.category === 'class');
   const otherItems = dayItems.filter(it => it.category !== 'class');
@@ -248,9 +250,13 @@ function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = fals
   const now = isTodayTimeline ? new Date() : null;
   const nowMins = now ? (now.getHours() * 60 + now.getMinutes()) : -1;
   const nowLabel = now ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : '';
-  const nowLineHtml = isTodayTimeline
-    ? `<div class="vellora-now-line" aria-label="現在時刻 ${nowLabel}"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#366B47] text-white text-[10px] font-bold shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-white anim-pulse-dot"></span>Now ${nowLabel}</span><span class="vellora-now-line-bar"></span></div>`
-    : '';
+  let anchorPlaced = false;
+  const hasLiveEntry = markNowAnchor && isTodayTimeline && entries.some(e => e.startMins >= 0 && nowMins >= e.startMins && nowMins < e.endMins);
+  const makeNowLineHtml = () => {
+    const anchorAttr = (markNowAnchor && !hasLiveEntry && !anchorPlaced) ? ' data-agenda-now-anchor="1"' : '';
+    if (anchorAttr) anchorPlaced = true;
+    return `<div class="vellora-now-line"${anchorAttr} aria-label="現在時刻 ${nowLabel}"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#366B47] text-white text-[10px] font-bold shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-white anim-pulse-dot"></span>Now ${nowLabel}</span><span class="vellora-now-line-bar"></span></div>`;
+  };
   let nowInserted = false;
   let prevTimedEnd = -1;
   const out = [];
@@ -260,24 +266,28 @@ function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = fals
       const gap = e.startMins - prevTimedEnd;
       if (gap >= 60) {
         if (isTodayTimeline && !nowInserted && nowMins >= prevTimedEnd && nowMins < e.startMins) {
-          out.push(nowLineHtml);
+          out.push(makeNowLineHtml());
           nowInserted = true;
         }
         out.push(`<div class="vellora-free-gap"><span class="vellora-free-gap-line"></span><span class="text-[10px] font-semibold text-[#6E665E] shrink-0">空き時間 ${formatGapDuration(gap)}</span><span class="vellora-free-gap-line"></span></div>`);
       }
     }
     if (isTodayTimeline && !nowInserted && e.startMins >= 0 && nowMins < e.startMins) {
-      out.push(nowLineHtml);
+      out.push(makeNowLineHtml());
       nowInserted = true;
     }
+    const isLiveNow = markNowAnchor && isTodayTimeline && !anchorPlaced && e.startMins >= 0 && nowMins >= e.startMins && nowMins < e.endMins;
+    const anchorAttr = isLiveNow ? ' data-agenda-now-anchor="1"' : '';
+    if (isLiveNow) anchorPlaced = true;
+
     if (flipCards) {
       const delay = Math.min(idx * 55, 385);
-      out.push(`<div class="anim-card-flip-in" style="animation-delay:${delay}ms">${e.html}</div>`);
+      out.push(`<div class="anim-card-flip-in" style="animation-delay:${delay}ms"${anchorAttr}>${e.html}</div>`);
     } else if (animateCards) {
       const delay = Math.min(idx * 34, 204);
-      out.push(`<div class="anim-card-in" style="animation-delay:${delay}ms">${e.html}</div>`);
+      out.push(`<div class="anim-card-in" style="animation-delay:${delay}ms"${anchorAttr}>${e.html}</div>`);
     } else {
-      out.push(`<div>${e.html}</div>`);
+      out.push(`<div${anchorAttr}>${e.html}</div>`);
     }
     if (!e.isSleep && e.endMins >= 0) {
       prevTimedEnd = Math.max(prevTimedEnd, e.endMins);
@@ -285,7 +295,7 @@ function renderGroupedScheduleListHtml(dayItems, targetDate, animateCards = fals
   });
 
   if (isTodayTimeline && !nowInserted && entries.some(e => e.startMins >= 0)) {
-    out.push(nowLineHtml);
+    out.push(makeNowLineHtml());
   }
   return out.join('');
 }
@@ -341,17 +351,20 @@ function renderCalendarBody(isPortrait) {
 
     if (isPortrait) {
       if (state.mobileHomeView === 'agenda') {
-        const monthPrefix = `${state.currentYear}-${String(state.currentMonth).padStart(2, '0')}`;
-        const anchorDay = (state.selectedMobileDay && state.selectedMobileDay.startsWith(monthPrefix))
-          ? state.selectedMobileDay
-          : (TODAY_STR.startsWith(monthPrefix) ? TODAY_STR : `${monthPrefix}-01`);
-        const monthItems = state.items
-          .filter(it => it.date && it.date.startsWith(monthPrefix) && filterFn(it))
+        const monthsAhead = state.agendaMonthsAhead || 2;
+        const anchorDay = TODAY_STR;
+        const rangeEnd = shiftDate(anchorDay, monthsAhead * 31);
+        const pastStart = shiftDate(anchorDay, -31);
+        const allFiltered = state.items
+          .filter(it => it.date && filterFn(it))
           .sort((a, b) => a.date.localeCompare(b.date) || timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
-        const upcomingItems = monthItems.filter(it => it.date >= anchorDay);
-        const pastItems = monthItems.filter(it => it.date < anchorDay);
+        const upcomingItems = allFiltered.filter(it => it.date >= anchorDay && it.date <= rangeEnd);
+        const futureMoreCount = allFiltered.filter(it => it.date > rangeEnd).length;
+        const pastItems = allFiltered.filter(it => it.date >= pastStart && it.date < anchorDay);
 
-        const buildAgendaGroupsHtml = (itemsList) => {
+        let fallbackAnchorUsed = false;
+        const hasTodayTimed = upcomingItems.some(it => it.date === TODAY_STR && it.startTime);
+        const buildAgendaGroupsHtml = (itemsList, isUpcomingSection = false) => {
           const byDate = new Map();
           itemsList.forEach(it => {
             if (!byDate.has(it.date)) byDate.set(it.date, []);
@@ -359,43 +372,58 @@ function renderCalendarBody(isPortrait) {
           });
           return Array.from(byDate.entries()).map(([dStr, list]) => {
             const isToday = dStr === TODAY_STR;
+            const holidayName = typeof getJapaneseHolidayName === 'function' ? getJapaneseHolidayName(dStr) : '';
+            const needsGroupAnchor = isUpcomingSection && !hasTodayTimed && !fallbackAnchorUsed && dStr >= TODAY_STR;
+            if (needsGroupAnchor) fallbackAnchorUsed = true;
             return `
-              <div class="space-y-1.5">
+              <div class="space-y-1.5"${needsGroupAnchor ? ' data-agenda-now-anchor="1"' : ''}>
                 <div class="flex items-center justify-between px-1 pt-1">
                   <button type="button" onclick="selectDate('${dStr}')" class="flex items-center gap-1.5 text-left">
-                    <span class="text-xs font-bold ${isToday ? 'px-2 py-0.5 rounded-full bg-[#231F1C] text-white' : 'text-[#231F1C]'}">${dStr.slice(5).replace('-', '/')}</span>
+                    <span class="text-xs font-bold ${isToday ? 'px-2 py-0.5 rounded-full bg-[#231F1C] text-white' : (holidayName ? 'text-[#B83B2E]' : 'text-[#231F1C]')}">${dStr.slice(5).replace('-', '/')}</span>
                     <span class="text-[11px] font-medium text-[#47413B]">${getDayName(dStr).split('・')[1] || ''}</span>
+                    ${holidayName ? `<span class="text-[10px] holiday-label">${escapeHtml(holidayName)}</span>` : ''}
                   </button>
                   <button type="button" onclick="selectDate('${dStr}')" class="text-[11px] font-semibold text-[#38322D] hover:underline">ノート</button>
                 </div>
-                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr)}</div>
+                <div class="space-y-1.5">${renderGroupedScheduleListHtml(list, dStr, false, false, isToday, false, isToday && isUpcomingSection)}</div>
               </div>
             `;
           }).join('');
         };
 
         const upcomingHtml = upcomingItems.length > 0
-          ? buildAgendaGroupsHtml(upcomingItems)
-          : `<div class="py-8 text-center text-xs text-[#59524A]">${anchorDay.slice(5).replace('-', '/')}以降の予定はありません</div>`;
+          ? buildAgendaGroupsHtml(upcomingItems, true)
+          : `<div data-agenda-now-anchor="1" class="py-8 text-center text-xs text-[#59524A]">今日から${monthsAhead}ヶ月以内の予定はありません</div>`;
+        const loadMoreBtnHtml = `
+          <div class="pt-2">
+            <button type="button" onclick="loadMoreAgenda()"
+              class="w-full py-2.5 px-4 rounded-2xl pill-thumb hover:scale-[1.01] text-xs font-bold text-[#231F1C] flex items-center justify-center gap-1.5 shadow-sm transition">
+              <span>以降のスケジュールを表示する。</span>
+              ${futureMoreCount > 0 ? `<span class="text-[10px] font-semibold text-[#6E665E]">（さらに${futureMoreCount}件）</span>` : ''}
+            </button>
+          </div>
+        `;
         const pastSectionHtml = pastItems.length > 0 ? `
-          <div class="pt-2 border-t grid-hairline space-y-2">
+          <div class="pb-1 border-b grid-hairline space-y-2">
             <button type="button" onclick="togglePastAgenda()"
               class="w-full py-2 px-3 rounded-2xl bg-[#EFEAE1]/80 hover:bg-[#E7E0D4] text-[11px] font-semibold text-[#38322D] flex items-center justify-between transition">
-              <span>${anchorDay.slice(5).replace('-', '/')}より前の予定（${pastItems.length}件）</span>
+              <span>直近の過去の予定（${pastItems.length}件）</span>
               <span>${state.showPastAgenda ? '閉じる' : '表示する'}</span>
             </button>
-            ${state.showPastAgenda ? `<div class="space-y-3 opacity-85">${buildAgendaGroupsHtml(pastItems)}</div>` : ''}
+            ${state.showPastAgenda ? `<div class="space-y-3 opacity-85">${buildAgendaGroupsHtml(pastItems, false)}</div>` : ''}
           </div>
         ` : '';
-        const agendaHtml = monthItems.length > 0
-          ? `${upcomingHtml}${pastSectionHtml}`
-          : `<div class="py-12 text-center text-xs text-[#59524A]">${state.currentMonth}月の予定はありません</div>`;
+        const agendaHtml = `${pastSectionHtml}${upcomingHtml}${loadMoreBtnHtml}`;
 
         sheetBodyHtml = `
           <div ontouchstart="onPtrTouchStart(event)" ontouchmove="onPtrTouchMove(event)" ontouchend="onPtrTouchEnd()" class="relative flex-1 flex flex-col overflow-hidden px-3 pb-2 pt-0.5 gap-2 ${sheetAnimClass}">
             <div id="vellora-ptr-indicator" class="ptr-indicator pill-thumb text-[#231F1C]">${ICONS.sync}</div>
             <div class="vellora-collapsible-header flex items-center justify-between gap-2 shrink-0 py-0.5">
-              <span class="text-xs font-bold text-[#38322D] truncate">${anchorDay.slice(5).replace('-', '/')}〜の予定</span>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs font-bold text-[#38322D] truncate">以降${monthsAhead}ヶ月</span>
+                <button type="button" onclick="openExternalApp('gcal', event)" title="Googleカレンダーを開く" class="px-2 h-6 rounded-full pill-thumb text-[10px] font-semibold text-[#2B5B84] shrink-0">Cal</button>
+                <button type="button" onclick="openExternalApp('gtasks', event)" title="Google ToDoを開く" class="px-2 h-6 rounded-full pill-thumb text-[10px] font-semibold text-[#244E32] shrink-0">ToDo</button>
+              </div>
               <div class="inline-flex items-center pill-track p-0.5 rounded-full gap-0.5 shrink-0">
                 ${[
                   { id: 'all', label: '全' },
@@ -452,7 +480,8 @@ function renderCalendarBody(isPortrait) {
                       return `<div class="px-1 py-[1px] rounded text-[9px] leading-[1.15] font-bold birthday-chip line-clamp-2 break-all">🎂${escapeHtml(ch.title)}</div>`;
                     }
                     const st = CATEGORY_STYLES[ch.category] || CATEGORY_STYLES.personal;
-                    return `<div class="px-1 py-[1px] rounded text-[9px] leading-[1.15] font-medium ${st.bg} ${st.text} line-clamp-2 break-all">${escapeHtml(ch.title)}</div>`;
+                    const allDayChipCls = (!ch.startTime && !ch.isSchoolGroup) ? 'allday-event-chip' : '';
+                    return `<div class="px-1 py-[1px] rounded text-[9px] leading-[1.15] font-medium ${st.bg} ${st.text} ${allDayChipCls} line-clamp-2 break-all">${escapeHtml(ch.title)}</div>`;
                   }).join('')}
                   ${cellChips.length > 2 ? `<div class="text-[8px] text-[#47413B] text-right leading-none">+${cellChips.length - 2}</div>` : ''}
                 </div>
@@ -593,8 +622,9 @@ function renderCalendarBody(isPortrait) {
               `;
             }
 
+            const allDayChipCls = !it.startTime ? 'allday-event-chip' : '';
             return `
-              <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} ${transitCls} hover:opacity-90">
+              <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} ${allDayChipCls} ${transitCls} hover:opacity-90">
                 <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
                 ${timeRangeStr ? `<span class="font-semibold opacity-80 shrink-0">${escapeHtml(timeRangeStr)}</span>` : ''}
                 <span class="truncate">${escapeHtml(it.title)}</span>
@@ -707,7 +737,7 @@ function renderCalendarBody(isPortrait) {
           ${mobileDailySwitchHtml}
         </div>
         <div class="vellora-scroll-progress mb-2" data-progress-for="daily-schedule"><div class="vellora-scroll-progress-bar"></div></div>
-        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20 vellora-flip-stage ${revealHiddenOnPullUp ? 'anim-soft-bloom' : ''}">
+        <div data-scroll-key="daily-schedule" class="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-20 vellora-flip-stage">
           ${scheduleCardsHtml}
         </div>
       </section>
