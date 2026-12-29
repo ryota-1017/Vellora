@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vellora-cache-v21';
+const CACHE_NAME = 'vellora-cache-v22';
 const ASSETS = [
   '/',
   '/index.html',

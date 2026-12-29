@@ -93,12 +93,13 @@ function renderUniversityBody(isPortrait) {
       `).join('')}
     </div>
     <div class="flex-1 overflow-y-auto space-y-2 pr-0.5 pb-20 ${uniDayAnim}">
-      ${visiblePeriods.map(pObj => {
+      ${visiblePeriods.map((pObj, pIdx) => {
         const course = state.courses.find(c => c.dayOfWeek === mobileDayIdx && c.period === pObj.period);
         const rate = course ? calcAttendanceRate(course) : null;
         return `
           <div onclick="openCourseModal(${mobileDayIdx}, ${pObj.period})"
-            class="p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 ${
+            style="animation-delay:${Math.min(pIdx * 36, 216)}ms"
+            class="anim-card-in p-3.5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 ${
               course
                 ? 'bg-gradient-to-b from-[#EFF5FB] to-[#DFECFA] border border-[#C6DAEE] shadow-sm'
                 : 'day-tile-slot border border-dashed border-[#D6D0C6]'
@@ -229,7 +230,7 @@ function renderUniversityBody(isPortrait) {
         <div class="space-y-2.5 flex-1 overflow-y-auto pr-1">
           ${(() => {
             const justDoneId = consumeJustCompletedTask();
-            return deadlineItems.length > 0 ? deadlineItems.map(dl => {
+            return deadlineItems.length > 0 ? deadlineItems.map((dl, dlIdx) => {
               const isDone = state.completedItemIds.includes(dl.id);
               const isJustDone = dl.id === justDoneId;
               const diff = daysUntil(TODAY_STR, dl.date);
@@ -243,7 +244,7 @@ function renderUniversityBody(isPortrait) {
                     : 'bg-[#E5EDF5] text-[#224363]';
 
               return `
-                <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] shadow-sm flex items-start justify-between gap-2.5 transition-opacity duration-300 ${isDone ? 'opacity-50' : ''}">
+                <div style="animation-delay:${Math.min(dlIdx * 32, 192)}ms" class="anim-card-in p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] shadow-sm flex items-start justify-between gap-2.5 transition-opacity duration-300 ${isDone ? 'opacity-50' : ''}">
                   <div class="flex items-start gap-3 min-w-0">
                     <button type="button" onclick="toggleDeadlineDone('${escapeHtml(dl.id)}', event)" title="完了切替"
                       class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${

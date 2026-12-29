@@ -167,8 +167,9 @@ async function readGoogleApiError(res) {
 
 async function fetchGoogleCalendarEvents() {
   if (!state.driveAccessToken) return 0;
+  const monthsAhead = Math.max(6, (state.agendaMonthsAhead || 2) + 2);
   const startDt = new Date(state.currentYear, state.currentMonth - 7, 1);
-  const endDt = new Date(state.currentYear, state.currentMonth + 6, 0, 23, 59, 59);
+  const endDt = new Date(state.currentYear, state.currentMonth + monthsAhead, 0, 23, 59, 59);
   const timeMin = startDt.toISOString();
   const timeMax = endDt.toISOString();
   const minDateStr = formatDateKey(startDt.getFullYear(), startDt.getMonth() + 1, startDt.getDate());
@@ -202,7 +203,8 @@ async function fetchGoogleCalendarEvents() {
     const startTime = startRaw.includes('T') ? startRaw.slice(11, 16) : '';
     const endTime = endRaw && endRaw.includes('T') ? endRaw.slice(11, 16) : '';
     const title = ev.summary || '(無題の予定)';
-    const desc = ev.description || ev.location || '';
+    const desc = ev.description || '';
+    const prepCheckText = `${desc}\n${ev.location || ''}`;
     gcalItems.push({
       id: 'gcal-' + ev.id,
       gcalEventId: ev.id,
@@ -212,7 +214,7 @@ async function fetchGoogleCalendarEvents() {
       endTime,
       category: classifyGcalEvent(ev),
       isTransit: /登校|下校|移動/.test(title),
-      hasPrepAlert: /小テスト|提出|締切|※要予習/.test(desc),
+      hasPrepAlert: /小テスト|提出|締切|※要予習/.test(prepCheckText),
       location: ev.location || undefined,
       memo: desc || undefined
     });
@@ -318,6 +320,10 @@ window.syncWithGoogleDrive = async (silent = false) => {
             localStorage.setItem(LEGACY_THEME_STORAGE, state.theme);
             syncThemeMeta(state.theme);
           }
+          if (remoteData.mobileDefaultView === 'calendar' || remoteData.mobileDefaultView === 'agenda') {
+            state.mobileDefaultView = remoteData.mobileDefaultView;
+            localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, state.mobileDefaultView);
+          }
         }
         await uploadToGoogleDrive(true);
       } else {
@@ -381,6 +387,7 @@ async function uploadToGoogleDrive(silent) {
     geminiApiKey: state.geminiApiKey,
     geminiApiKeyUpdatedAt: localStorage.getItem('folio_gemini_api_key_updated_at') || '',
     paperStyle: state.paperStyle,
+    mobileDefaultView: state.mobileDefaultView,
     theme: state.theme,
     updatedAt: new Date().toISOString()
   }, null, 2);
@@ -428,6 +435,7 @@ window.exportBackupJson = () => {
     customCategoryRules: state.customCategoryRules,
     categoryOverrides: state.categoryOverrides,
     paperStyle: state.paperStyle,
+    mobileDefaultView: state.mobileDefaultView,
     theme: state.theme
   }, null, 2);
   const blob = new Blob([payload], { type: 'application/json' });
@@ -454,6 +462,10 @@ window.importBackupJson = (e) => {
       if (Array.isArray(data.customCategoryRules)) state.customCategoryRules = data.customCategoryRules;
       if (data.categoryOverrides && typeof data.categoryOverrides === 'object') state.categoryOverrides = data.categoryOverrides;
       if (data.paperStyle) state.paperStyle = data.paperStyle;
+      if (data.mobileDefaultView === 'calendar' || data.mobileDefaultView === 'agenda') {
+        state.mobileDefaultView = data.mobileDefaultView;
+        localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, state.mobileDefaultView);
+      }
       if (data.theme === 'dark' || data.theme === 'light') {
         state.theme = data.theme;
         syncThemeMeta(state.theme);
