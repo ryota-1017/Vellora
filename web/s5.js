@@ -42,6 +42,13 @@ function loadSavedState() {
         state.mobileDefaultView = saved.mobileDefaultView;
         state.mobileHomeView = saved.mobileDefaultView;
       }
+      if ([1, 2, 3].includes(Number(saved.agendaDefaultMonths))) {
+        state.agendaDefaultMonths = Number(saved.agendaDefaultMonths);
+        state.agendaMonthsAhead = state.agendaDefaultMonths;
+      }
+      if (typeof saved.showSleepOnHome === 'boolean') {
+        state.showSleepOnHome = saved.showSleepOnHome;
+      }
 
       state.items.forEach(it => {
         if (it.title && state.categoryOverrides[it.title]) {
@@ -106,6 +113,8 @@ function saveState() {
       customCategoryRules: state.customCategoryRules,
       paperStyle: state.paperStyle,
       mobileDefaultView: state.mobileDefaultView,
+      agendaDefaultMonths: state.agendaDefaultMonths,
+      showSleepOnHome: state.showSleepOnHome,
       theme: state.theme
     });
     if (serialized === _lastSavedStateJson) return;
@@ -135,6 +144,13 @@ window.addEventListener('load', async () => {
     } catch (e) {}
   }
   finishSplash();
+  if (state.isAppLocked && typeof window.unlockWithPasskey === 'function') {
+    setTimeout(() => {
+      if (state.isAppLocked && !state.passkeyBusy) {
+        window.unlockWithPasskey();
+      }
+    }, 680);
+  }
   setTimeout(() => {
     if (typeof checkGitHubReleaseUpdate === 'function') checkGitHubReleaseUpdate(false);
   }, 2400);

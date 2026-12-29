@@ -59,8 +59,37 @@ function render() {
     </div>
   ` : '';
 
-  const sheetBodyHtml = state.appMode === 'calendar' ? renderCalendarBody(isPortrait) : renderUniversityBody(isPortrait);
-  const modalHtml = renderModalHtml();
+  const sheetBodyHtml = state.isAppLocked
+    ? '<div class="flex-1"></div>'
+    : (state.appMode === 'calendar' ? renderCalendarBody(isPortrait) : renderUniversityBody(isPortrait));
+  const modalHtml = state.isAppLocked ? '' : renderModalHtml();
+  const lockOverlayHtml = state.isAppLocked ? `
+    <div id="vellora-lock-screen" role="dialog" aria-modal="true" aria-label="パスキー本人確認" class="vellora-lock-screen fixed inset-0 z-[100] flex flex-col items-center justify-center p-6">
+      <div class="w-full max-w-sm soft-card-3d rounded-[32px] p-7 text-center space-y-5 anim-modal-pop">
+        <div class="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-b from-[#F2E6CE] to-[#E2D3B5] shadow-md flex items-center justify-center text-[#231F1C]">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="3"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <div class="space-y-1">
+          <div class="font-brand text-2xl font-semibold tracking-[0.12em] text-[#231F1C]">Vellora</div>
+          <h2 class="text-base font-bold text-[#231F1C]">本人確認が必要です</h2>
+          <p class="text-xs text-[#47413B]">パスキー（指紋・顔認証・端末PIN）でロックを解除してください</p>
+        </div>
+        ${state.passkeyError ? `
+          <div class="px-3.5 py-2 rounded-2xl bg-[#F9E4E2] text-[#8C2D25] text-xs font-semibold">${escapeHtml(state.passkeyError)}</div>
+        ` : ''}
+        <button type="button" onclick="unlockWithPasskey()" ${state.passkeyBusy ? 'disabled' : ''}
+          class="w-full h-12 rounded-full m3-fab-dark text-white text-sm font-bold flex items-center justify-center gap-2 hover:scale-[1.02] transition ${state.passkeyBusy ? 'opacity-80 cursor-wait' : ''}">
+          ${state.passkeyBusy ? '<span class="vellora-spinner"></span><span>確認中...</span>' : '<span>パスキーでロック解除</span>'}
+        </button>
+        <button type="button" onclick="resetPasskeyAndWipeData()" class="text-[11px] text-[#6E665E] hover:underline pt-1">
+          解除できない場合（端末データを初期化）
+        </button>
+      </div>
+    </div>
+  ` : '';
 
   root.innerHTML = `
     ${!isPortrait ? `
@@ -256,6 +285,7 @@ function render() {
       </div>
     </div>
     ${modalHtml}
+    ${lockOverlayHtml}
   `;
 
   Object.keys(scrollMap).forEach(k => {
