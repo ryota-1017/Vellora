@@ -177,7 +177,11 @@ window.setMobileDefaultView = (view) => {
 
 window.loadMoreAgenda = () => {
   state.agendaMonthsAhead = (state.agendaMonthsAhead || 2) + 2;
+  _animateCardsNextRender = true;
   render();
+  if (state.driveAccessToken && state.agendaMonthsAhead > 4 && typeof window.syncWithGoogleDrive === 'function') {
+    window.syncWithGoogleDrive(true);
+  }
 };
 
 function getCalendarWeeks(year, month) {
@@ -651,6 +655,7 @@ let _flipCardsNextRender = false;
 let _revealHiddenOnPullUp = false;
 let _viewTransitioning = false;
 let _shouldScrollAgendaToNow = true;
+let _scrollAgendaSmooth = false;
 
 function consumeSheetAnim() { const a = _pendingSheetAnim; _pendingSheetAnim = ''; return a; }
 function consumeDayPreviewAnim() { const a = _pendingDayPreviewAnim; _pendingDayPreviewAnim = ''; return a; }
@@ -864,10 +869,17 @@ function showDayTransitionOverlay(dateStr) {
   }
   const label = formatTransitionDateLabel(dateStr);
   const holiday = typeof getJapaneseHolidayName === 'function' ? getJapaneseHolidayName(dateStr) : '';
+  const parts = label.split(' ');
+  const datePart = parts[0] || label;
+  const dowPart = parts[1] || '';
   el.innerHTML = `
-    <div class="vellora-date-transition-label text-center px-6">
-      <div class="text-2xl sm:text-3xl font-bold tracking-tight text-[#1D1D1F]">${escapeHtml(label)}</div>
-      ${holiday ? `<div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full bg-[#F9E4E2] text-[#8C2D25] text-xs font-bold">${escapeHtml(holiday)}</div>` : ''}
+    <div class="vellora-date-transition-label text-center px-6 flex flex-col items-center">
+      <div class="flex items-baseline justify-center gap-2.5">
+        <span class="text-3xl sm:text-4xl font-bold tracking-tight text-[#1D1D1F]">${escapeHtml(datePart)}</span>
+        ${dowPart ? `<span class="text-lg sm:text-xl font-semibold tracking-wider text-[#8A7C66]">${escapeHtml(dowPart)}</span>` : ''}
+      </div>
+      <div class="vellora-date-transition-line mt-2.5"></div>
+      ${holiday ? `<div class="mt-2.5 inline-block px-3 py-0.5 rounded-full bg-[#F9E4E2] text-[#8C2D25] text-xs font-bold">${escapeHtml(holiday)}</div>` : ''}
     </div>
   `;
   requestAnimationFrame(() => { el.classList.add('is-active'); });
@@ -1132,7 +1144,8 @@ window.addEventListener('popstate', () => {
   if (state.modal) { closeModal(); return; }
   if (state.selectedDate) { state.selectedDate = null; render(); return; }
   if (state.appMode === 'university') { state.appMode = 'calendar'; render(); return; }
-  if (state.mobileHomeView === 'agenda') { state.mobileHomeView = 'calendar'; render(); }
+  const defaultView = state.mobileDefaultView || 'agenda';
+  if (state.mobileHomeView !== defaultView) { state.mobileHomeView = defaultView; render(); }
 });
 
 function isPortraitLayout() {
@@ -1170,6 +1183,10 @@ window.jumpToToday = () => {
   state.appMode = 'calendar';
   state.selectedMobileDay = TODAY_STR;
   _justJumpedToToday = true;
+  if (isPortraitLayout() && !state.selectedDate && state.mobileHomeView === 'agenda') {
+    _shouldScrollAgendaToNow = true;
+    _scrollAgendaSmooth = true;
+  }
   if (!isPortraitLayout() || state.selectedDate) state.selectedDate = TODAY_STR;
   render();
 };
@@ -1963,13 +1980,25 @@ function bindCollapsibleHeaders() {
   if (_shouldScrollAgendaToNow) {
     const agendaScroller = document.querySelector('[data-scroll-key="agenda"]');
     if (agendaScroller) {
+      const useSmooth = _scrollAgendaSmooth;
       _shouldScrollAgendaToNow = false;
-      const anchor = agendaScroller.querySelector('[data-agenda-now-anchor="1"]');
-      if (anchor) {
+      _scrollAgendaSmooth = false;
+      const doScroll = () => {
+        const anchor = agendaScroller.querySelector('[data-agenda-now-anchor="1"]');
+        if (!anchor) return;
         const sRect = agendaScroller.getBoundingClientRect();
         const aRect = anchor.getBoundingClientRect();
         const targetTop = Math.max(0, agendaScroller.scrollTop + (aRect.top - sRect.top) - 4);
-        agendaScroller.scrollTop = targetTop;
+        if (useSmooth && typeof agendaScroller.scrollTo === 'function' && !prefersReducedMotionNow()) {
+          agendaScroller.scrollTo({ top: targetTop, behavior: 'smooth' });
+        } else {
+          agendaScroller.scrollTop = targetTop;
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(doScroll);
+      } else {
+        doScroll();
       }
     }
   }
