@@ -329,15 +329,10 @@ function renderModalHtml() {
       <div onclick="if(event.target===this) closeModal()" class="vellora-modal-backdrop fixed inset-0 z-50 bg-[#231F1C]/35 backdrop-blur-xs flex items-center justify-center p-4 anim-backdrop-in">
         <div class="vellora-modal-card w-full max-w-md soft-card-3d rounded-[32px] p-6 m3-fab anim-modal-pop flex flex-col max-h-[86vh]">
           <div class="flex items-center justify-between pb-4 border-b grid-hairline shrink-0">
-            <h3 class="text-base font-bold text-[#231F1C]">Googleログイン・APIキー同期</h3>
+            <h3 class="text-base font-bold text-[#231F1C]">Googleログイン・同期設定</h3>
             <button type="button" onclick="closeModal()" title="閉じる" class="w-9 h-9 rounded-full pill-thumb hover:scale-105 flex items-center justify-center transition">${ICONS.close}</button>
           </div>
           <form onsubmit="saveSettings(event)" class="mt-4 space-y-4 text-xs flex-1 overflow-y-auto pr-1">
-            <div>
-              <label class="block font-semibold text-[#38322D] mb-1.5">Gemini API キー（任意・未入力時は共通キーを自動使用）</label>
-              <input id="settings-gemini-key" type="password" value="${escapeHtml(state.geminiApiKey)}" placeholder="共通キー適用中（個別キーで上書きする場合のみ入力）"
-                class="w-full px-3.5 py-2.5 rounded-2xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none focus:ring-2 focus:ring-[#38322D]" />
-            </div>
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <label class="font-semibold text-[#38322D]">Google OAuth クライアントID</label>
@@ -367,7 +362,7 @@ function renderModalHtml() {
                   </button>
                 ` : ''}
               </div>
-              <p class="text-[11px] text-[#47413B] mt-1">ログインするとGoogleドライブ経由でGemini APIキー・クライアントIDが同期されます。</p>
+              <p class="text-[11px] text-[#47413B] mt-1">ログインするとGoogleドライブ経由で予定・ノート・設定・クライアントIDが同期されます。</p>
             </div>
             ${linkedAccounts.length > 0 ? `
               <div class="pt-2 border-t grid-hairline">
