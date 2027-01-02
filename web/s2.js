@@ -49,11 +49,6 @@ const ACCOUNT_LINKS_STORAGE = 'folio_account_links';
 const THEME_STORAGE = 'vellora_theme';
 const LEGACY_THEME_STORAGE = 'folio_theme';
 const MOBILE_DEFAULT_VIEW_STORAGE = 'vellora_mobile_default_view';
-const PASSKEY_ENABLED_STORAGE = 'vellora_passkey_enabled';
-const PASSKEY_CRED_ID_STORAGE = 'vellora_passkey_cred_id';
-const PASSKEY_RELOCK_STORAGE = 'vellora_passkey_relock';
-const AGENDA_DEFAULT_MONTHS_STORAGE = 'vellora_agenda_default_months';
-const SHOW_SLEEP_ON_HOME_STORAGE = 'vellora_show_sleep_home';
 const DRIVE_FILE_NAME = 'folio-planner-data.json';
 
 const APP_VERSION = '1.2.0';
@@ -67,16 +62,7 @@ const state = {
   selectedMobileDay: TODAY_STR,
   mobileDefaultView: localStorage.getItem(MOBILE_DEFAULT_VIEW_STORAGE) || 'agenda',
   mobileHomeView: localStorage.getItem(MOBILE_DEFAULT_VIEW_STORAGE) || 'agenda',
-  agendaDefaultMonths: Number(localStorage.getItem(AGENDA_DEFAULT_MONTHS_STORAGE) || '2') || 2,
-  agendaMonthsAhead: Number(localStorage.getItem(AGENDA_DEFAULT_MONTHS_STORAGE) || '2') || 2,
-  showSleepOnHome: localStorage.getItem(SHOW_SLEEP_ON_HOME_STORAGE) === '1',
-  settingsTab: 'display',
-  passkeyLockEnabled: localStorage.getItem(PASSKEY_ENABLED_STORAGE) === '1' && Boolean(localStorage.getItem(PASSKEY_CRED_ID_STORAGE)),
-  passkeyCredId: localStorage.getItem(PASSKEY_CRED_ID_STORAGE) || '',
-  passkeyRelockMode: localStorage.getItem(PASSKEY_RELOCK_STORAGE) || 'startup',
-  isAppLocked: localStorage.getItem(PASSKEY_ENABLED_STORAGE) === '1' && Boolean(localStorage.getItem(PASSKEY_CRED_ID_STORAGE)),
-  passkeyBusy: false,
-  passkeyError: '',
+  agendaMonthsAhead: 2,
   showPastAgenda: false,
   mobileDailyTab: 'schedule',
   mobileUniTab: 'timetable',
@@ -183,252 +169,11 @@ window.setMobileDefaultView = (view) => {
   localStorage.setItem(MOBILE_DEFAULT_VIEW_STORAGE, next);
   state.mobileHomeView = next;
   if (next === 'agenda') {
-    state.agendaMonthsAhead = state.agendaDefaultMonths || 2;
+    state.agendaMonthsAhead = 2;
     _shouldScrollAgendaToNow = true;
   }
   render();
 };
-
-window.setAgendaDefaultMonths = (months) => {
-  const n = [1, 2, 3].includes(Number(months)) ? Number(months) : 2;
-  state.agendaDefaultMonths = n;
-  state.agendaMonthsAhead = n;
-  localStorage.setItem(AGENDA_DEFAULT_MONTHS_STORAGE, String(n));
-  render();
-};
-
-window.toggleShowSleepOnHome = () => {
-  state.showSleepOnHome = !state.showSleepOnHome;
-  localStorage.setItem(SHOW_SLEEP_ON_HOME_STORAGE, state.showSleepOnHome ? '1' : '0');
-  render();
-};
-
-window.setSettingsTab = (tab) => {
-  const valid = ['display', 'security', 'integrations', 'data'];
-  state.settingsTab = valid.includes(tab) ? tab : 'display';
-  render();
-};
-
-// ==========================================================================
-// Passkey (WebAuthn) App Lock & Startup Verification
-// ==========================================================================
-function isPasskeySupported() {
-  return typeof window !== 'undefined' &&
-    typeof window.PublicKeyCredential !== 'undefined' &&
-    typeof navigator !== 'undefined' &&
-    Boolean(navigator.credentials) &&
-    typeof navigator.credentials.create === 'function' &&
-    typeof navigator.credentials.get === 'function' &&
-    window.isSecureContext;
-}
-
-function bytesToBase64Url(buf) {
-  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function base64UrlToBytes(str) {
-  const padded = String(str || '').replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(str || '').length + 3) % 4);
-  const bin = atob(padded);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function getRandomBytes(len = 32) {
-  const arr = new Uint8Array(len);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(arr);
-  } else {
-    for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
-  }
-  return arr;
-}
-
-window.registerPasskeyLock = async () => {
-  if (state.passkeyBusy) return;
-  if (!isPasskeySupported()) {
-    state.aiBannerMessage = 'このブラウザまたは環境ではパスキー（WebAuthn）を利用できません。HTTPS環境または対応ブラウザでお試しください。';
-    render();
-    return;
-  }
-  state.passkeyBusy = true;
-  state.passkeyError = '';
-  render();
-  try {
-    const rpId = window.location.hostname;
-    const userId = getRandomBytes(16);
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge: getRandomBytes(32),
-        rp: { name: 'Vellora', id: rpId },
-        user: {
-          id: userId,
-          name: state.googleAccountEmail || 'vellora-local-user',
-          displayName: state.googleAccountEmail || 'Vellora ユーザー'
-        },
-        pubKeyCredParams: [
-          { alg: -7, type: 'public-key' },
-          { alg: -257, type: 'public-key' }
-        ],
-        authenticatorSelection: {
-          authenticatorAttachment: 'platform',
-          userVerification: 'required',
-          residentKey: 'preferred'
-        },
-        timeout: 60000,
-        attestation: 'none'
-      }
-    });
-    if (!cred || !cred.rawId) throw new Error('パスキーの作成がキャンセルされました');
-    const credId = bytesToBase64Url(cred.rawId);
-    state.passkeyCredId = credId;
-    state.passkeyLockEnabled = true;
-    state.isAppLocked = false;
-    localStorage.setItem(PASSKEY_CRED_ID_STORAGE, credId);
-    localStorage.setItem(PASSKEY_ENABLED_STORAGE, '1');
-    if (typeof triggerHaptic === 'function') triggerHaptic(14);
-    state.aiBannerMessage = 'パスキーを登録し、起動後の本人確認をONにしました。';
-  } catch (e) {
-    const msg = (e && e.name === 'NotAllowedError')
-      ? 'パスキー登録がキャンセルされました。'
-      : `パスキー登録に失敗しました（${(e && e.message) || '非対応端末の可能性があります'}）`;
-    state.aiBannerMessage = msg;
-  } finally {
-    state.passkeyBusy = false;
-    render();
-  }
-};
-
-window.togglePasskeyLock = async () => {
-  if (state.passkeyBusy) return;
-  if (!state.passkeyLockEnabled) {
-    if (state.passkeyCredId) {
-      state.passkeyLockEnabled = true;
-      localStorage.setItem(PASSKEY_ENABLED_STORAGE, '1');
-      state.aiBannerMessage = '起動後のパスキー本人確認をONにしました。';
-      render();
-    } else {
-      await window.registerPasskeyLock();
-    }
-  } else {
-    state.passkeyLockEnabled = false;
-    state.isAppLocked = false;
-    localStorage.setItem(PASSKEY_ENABLED_STORAGE, '0');
-    state.aiBannerMessage = '起動後のパスキー本人確認をOFFにしました。';
-    render();
-  }
-};
-
-window.removePasskeyLock = () => {
-  state.passkeyLockEnabled = false;
-  state.passkeyCredId = '';
-  state.isAppLocked = false;
-  localStorage.removeItem(PASSKEY_ENABLED_STORAGE);
-  localStorage.removeItem(PASSKEY_CRED_ID_STORAGE);
-  state.aiBannerMessage = '登録済みのパスキーを削除しました。';
-  render();
-};
-
-window.setPasskeyRelockMode = (mode) => {
-  const valid = ['startup', '1min', '5min'];
-  state.passkeyRelockMode = valid.includes(mode) ? mode : 'startup';
-  localStorage.setItem(PASSKEY_RELOCK_STORAGE, state.passkeyRelockMode);
-  render();
-};
-
-window.lockAppNow = () => {
-  if (!state.passkeyLockEnabled || !state.passkeyCredId) {
-    state.aiBannerMessage = '先にパスキーを登録してONにしてください。';
-    render();
-    return;
-  }
-  state.modal = null;
-  state.isAppLocked = true;
-  state.passkeyError = '';
-  render();
-};
-
-window.unlockWithPasskey = async () => {
-  if (!state.isAppLocked || state.passkeyBusy) return;
-  if (!isPasskeySupported() || !state.passkeyCredId) {
-    state.passkeyError = 'この環境ではパスキー認証を実行できません。';
-    render();
-    return;
-  }
-  state.passkeyBusy = true;
-  state.passkeyError = '';
-  render();
-  try {
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge: getRandomBytes(32),
-        rpId: window.location.hostname,
-        allowCredentials: [{
-          id: base64UrlToBytes(state.passkeyCredId),
-          type: 'public-key'
-        }],
-        userVerification: 'required',
-        timeout: 60000
-      }
-    });
-    if (!assertion) throw new Error('認証が完了しませんでした');
-    if (typeof triggerHaptic === 'function') triggerHaptic(12);
-    const lockEl = document.getElementById('vellora-lock-screen');
-    if (lockEl) {
-      lockEl.classList.add('is-unlocking');
-      setTimeout(() => {
-        state.isAppLocked = false;
-        state.passkeyBusy = false;
-        state.passkeyError = '';
-        render();
-      }, 220);
-      return;
-    }
-    state.isAppLocked = false;
-    state.passkeyError = '';
-  } catch (e) {
-    state.passkeyError = (e && e.name === 'NotAllowedError')
-      ? '本人確認がキャンセルされました。もう一度お試しください。'
-      : '本人確認に失敗しました。もう一度お試しください。';
-  } finally {
-    if (state.isAppLocked) {
-      state.passkeyBusy = false;
-      render();
-    }
-  }
-};
-
-window.resetPasskeyAndWipeData = () => {
-  if (!confirm('パスキーを解除できない場合、この端末に保存されている予定・設定データをすべて消去して初期化します。よろしいですか？')) return;
-  try { localStorage.clear(); } catch (e) {}
-  window.location.reload();
-};
-
-let _hiddenAt = 0;
-if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('visibilitychange', () => {
-    if (!state.passkeyLockEnabled || !state.passkeyCredId) return;
-    if (document.hidden) {
-      _hiddenAt = Date.now();
-    } else if (!state.isAppLocked && _hiddenAt > 0) {
-      const elapsedMs = Date.now() - _hiddenAt;
-      _hiddenAt = 0;
-      const thresholdMs = state.passkeyRelockMode === '1min'
-        ? 60000
-        : state.passkeyRelockMode === '5min'
-          ? 300000
-          : Infinity;
-      if (elapsedMs >= thresholdMs) {
-        state.isAppLocked = true;
-        state.passkeyError = '';
-        render();
-      }
-    }
-  });
-}
 
 window.loadMoreAgenda = () => {
   state.agendaMonthsAhead = (state.agendaMonthsAhead || 2) + 2;
@@ -607,18 +352,30 @@ function buildMiniMonthHtml(year, month, delta) {
 }
 
 async function callGemini(prompt) {
-  if (!state.geminiApiKey) return null;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiApiKey)}`;
-  const res = await fetch(url, {
+  if (state.geminiApiKey) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': state.geminiApiKey
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }]
+      })
+    });
+    if (!res.ok) throw new Error('Gemini API Error: ' + res.status);
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  const res = await fetch('/api/gemini', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }]
-    })
+    body: JSON.stringify({ prompt })
   });
-  if (!res.ok) throw new Error('Gemini API Error: ' + res.status);
+  if (!res.ok) throw new Error('Gemini Proxy Error: ' + res.status);
   const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return data?.text || '';
 }
 
 window.setYear = (delta) => {
@@ -1332,7 +1089,7 @@ window.toggleMobileHomeView = () => {
   state.mobileHomeView = state.mobileHomeView === 'calendar' ? 'agenda' : 'calendar';
   state.showPastAgenda = false;
   if (state.mobileHomeView === 'agenda') {
-    state.agendaMonthsAhead = state.agendaDefaultMonths || 2;
+    state.agendaMonthsAhead = 2;
     _shouldScrollAgendaToNow = true;
   }
   _pendingSheetAnim = 'anim-mode-pop';
@@ -1456,7 +1213,7 @@ window.goHome = () => {
   state.appMode = 'calendar';
   state.selectedDate = null;
   state.mobileHomeView = state.mobileDefaultView || 'agenda';
-  state.agendaMonthsAhead = state.agendaDefaultMonths || 2;
+  state.agendaMonthsAhead = 2;
   if (state.mobileHomeView === 'agenda') _shouldScrollAgendaToNow = true;
   state.selectedMobileDay = TODAY_STR;
   state.categoryFilter = 'all';
@@ -1718,7 +1475,6 @@ window.addEventListener('touchend', (e) => {
 
 // Keyboard shortcuts for desktop productivity
 window.addEventListener('keydown', (e) => {
-  if (state.isAppLocked) return;
   const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
 
