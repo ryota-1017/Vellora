@@ -554,7 +554,12 @@ function renderModalHtml() {
     ` : activeTab === 'integrations' ? `
       <div class="space-y-3.5 anim-fade-in">
         <div class="p-3.5 rounded-2xl bg-[#F4EFE7] border border-[#E5DFD5] space-y-2.5">
-          <div class="font-semibold text-[#231F1C]">元のカレンダー・ToDo を開く</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-[#231F1C]">元のカレンダー・ToDo・同期</div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${state.driveAccessToken ? 'bg-[#E5EFE8] text-[#244E32]' : 'bg-[#EFECE6] text-[#47413B]'}">
+              ${state.driveAccessToken ? (state.googleAccountEmail ? escapeHtml(state.googleAccountEmail) : 'Google接続中') : '未接続'}
+            </span>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="openExternalApp('gcal', event)"
               class="px-3.5 h-9 rounded-full pill-thumb text-[#2B5B84] text-xs font-semibold flex items-center gap-1.5 hover:scale-105 transition">
@@ -894,7 +899,7 @@ function renderModalHtml() {
                   ${escapeHtml(it.date.replace(/-/g, '.'))}（${getDayName(it.date).split('・')[1] || ''}） ${it.startTime ? `${escapeHtml(it.startTime)}${it.endTime ? ' - ' + escapeHtml(it.endTime) : ''}` : '終日'}
                 </div>
                 ${it.location ? `
-                  <button type="button" onclick="openLocationInMaps('${escapeHtml(it.location).replace(/'/g, '&#39;')}', event)" title="Googleマップで開く"
+                  <button type="button" data-map-loc="${escapeHtml(it.location)}" onclick="openLocationInMaps(this.dataset.mapLoc, event)" title="Googleマップで開く"
                     class="text-xs text-[#2B5B84] hover:underline mt-1.5 flex items-center gap-1 text-left font-medium">
                     ${ICONS.place}<span>${escapeHtml(it.location)}</span>
                     <span class="text-[10px] opacity-75 ml-0.5">（マップ）</span>
