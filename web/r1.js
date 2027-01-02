@@ -586,10 +586,9 @@ function renderCalendarBody(isPortrait) {
                 ? Boolean(state.expandedSchoolDays[cell.dateStr])
                 : !isPortrait;
               return `
-                <div onclick="event.stopPropagation(); toggleSchoolDayExpand('${cell.dateStr}')" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center justify-between gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} cursor-pointer">
+                <div onclick="event.stopPropagation(); toggleSchoolDayExpand('${cell.dateStr}')" title="${escapeHtml((timeRangeStr ? timeRangeStr + ' ' : '') + it.title)}" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center justify-between gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} cursor-pointer">
                   <div class="flex items-center gap-1 min-w-0">
                     <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
-                    ${timeRangeStr ? `<span class="font-semibold opacity-80 shrink-0">${escapeHtml(timeRangeStr)}</span>` : ''}
                     <span class="truncate font-semibold">${escapeHtml(it.title)}</span>
                   </div>
                   <span class="text-[9px] font-bold shrink-0">${isExpanded ? '▲' : '▼'}</span>
@@ -624,9 +623,8 @@ function renderCalendarBody(isPortrait) {
 
             const allDayChipCls = !it.startTime ? 'allday-event-chip' : '';
             return `
-              <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} ${allDayChipCls} ${transitCls} hover:opacity-90">
+              <div onclick="event.stopPropagation(); openItemDetail('${escapeHtml(it.id)}')" title="${escapeHtml((timeRangeStr ? timeRangeStr + ' ' : '') + it.title)}" class="px-1.5 py-[1px] rounded-full text-[11px] leading-tight truncate flex items-center gap-1 shrink-0 shadow-xs border border-white/60 ${st.bg} ${st.text} ${allDayChipCls} ${transitCls} hover:opacity-90">
                 <span class="w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
-                ${timeRangeStr ? `<span class="font-semibold opacity-80 shrink-0">${escapeHtml(timeRangeStr)}</span>` : ''}
                 <span class="truncate">${escapeHtml(it.title)}</span>
               </div>
             `;
