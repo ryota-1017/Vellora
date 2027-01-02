@@ -39,7 +39,6 @@ let TODAY_STR = getTodayStr();
 
 // Storage keys (kept compatible with existing Folio/Vellora user data)
 const STORAGE_KEY = 'folio_planner_v2';
-const API_KEY_STORAGE = 'folio_gemini_api_key';
 const CLIENT_ID_STORAGE = 'folio_google_client_id';
 const TOKEN_STORAGE = 'folio_drive_token';
 const TOKEN_EXP_STORAGE = 'folio_drive_token_exp';
@@ -90,7 +89,6 @@ const state = {
   aiLoading: false,
   uniAiAdvice: null,
   timetableDebugInfo: { included: [], skipped: [], rangeStart: '', rangeEnd: '' },
-  geminiApiKey: localStorage.getItem(API_KEY_STORAGE) || '',
   googleClientId: localStorage.getItem(CLIENT_ID_STORAGE) || '',
   googleAccountEmail: localStorage.getItem(EMAIL_STORAGE) || '',
   accountLinks: (() => {
@@ -352,22 +350,6 @@ function buildMiniMonthHtml(year, month, delta) {
 }
 
 async function callGemini(prompt) {
-  if (state.geminiApiKey) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': state.geminiApiKey
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      })
-    });
-    if (!res.ok) throw new Error('Gemini API Error: ' + res.status);
-    const data = await res.json();
-    return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  }
-
   const res = await fetch('/api/gemini', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
