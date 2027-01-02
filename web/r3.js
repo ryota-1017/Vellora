@@ -334,8 +334,8 @@ function renderModalHtml() {
           </div>
           <form onsubmit="saveSettings(event)" class="mt-4 space-y-4 text-xs flex-1 overflow-y-auto pr-1">
             <div>
-              <label class="block font-semibold text-[#38322D] mb-1.5">Gemini API キー</label>
-              <input id="settings-gemini-key" type="password" value="${escapeHtml(state.geminiApiKey)}" placeholder="AIzaSy..."
+              <label class="block font-semibold text-[#38322D] mb-1.5">Gemini API キー（任意・未入力時は共通キーを自動使用）</label>
+              <input id="settings-gemini-key" type="password" value="${escapeHtml(state.geminiApiKey)}" placeholder="共通キー適用中（個別キーで上書きする場合のみ入力）"
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-[#EFECE6] shadow-inner text-[#231F1C] focus:outline-none focus:ring-2 focus:ring-[#38322D]" />
             </div>
             <div>
