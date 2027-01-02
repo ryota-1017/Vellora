@@ -121,7 +121,7 @@ window.aiExtractFromNote = async () => {
   }
   const existing = new Set(state.items.filter(i => i.date === target).map(i => i.title));
 
-  if (state.geminiApiKey) {
+  if (navigator.onLine) {
     state.aiLoading = true;
     render();
     try {
@@ -365,7 +365,7 @@ window.generateUniAiPlan = async () => {
     return;
   }
 
-  if (state.geminiApiKey) {
+  if (navigator.onLine) {
     state.aiLoading = true;
     render();
     try {
