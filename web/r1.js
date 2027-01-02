@@ -77,7 +77,7 @@ function renderScheduleCardHtml(it) {
           </div>
           <div class="text-sm sm:text-base font-bold text-[#231F1C] mt-1 leading-snug">${escapeHtml(it.title)}</div>
           ${it.location ? `
-            <button type="button" onclick="openLocationInMaps('${escapeHtml(it.location).replace(/'/g, '&#39;')}', event)" title="Googleマップで開く"
+            <button type="button" data-map-loc="${escapeHtml(it.location)}" onclick="openLocationInMaps(this.dataset.mapLoc, event)" title="Googleマップで開く"
               class="mt-1 text-xs text-[#2B5B84] hover:underline flex items-center gap-1 break-words text-left">
               <span class="shrink-0 opacity-85">${ICONS.place}</span>
               <span>${escapeHtml(it.location)}</span>
