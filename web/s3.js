@@ -154,7 +154,7 @@ window.aiExtractFromNote = async () => {
         ? `Geminiがノートから ${added} 件の予定を抽出し、スケジュールへ追加しました。`
         : 'ノート内の項目はすでにスケジュールへ反映されています。';
     } catch (err) {
-      state.aiBannerMessage = 'Gemini APIでの抽出に失敗しました。APIキーや通信状況をご確認ください。';
+      state.aiBannerMessage = 'Gemini APIでの抽出に失敗しました。通信状況をご確認ください。';
     } finally {
       state.aiLoading = false;
       render();
@@ -181,7 +181,7 @@ window.aiExtractFromNote = async () => {
     }
   });
   state.aiBannerMessage = added > 0
-    ? `ノートから ${added} 件の予定を抽出しました（Gemini APIキー登録で高精度抽出が使えます）。`
+    ? `ノートから ${added} 件の予定を抽出しました（オンライン時はAI高精度抽出が使えます）。`
     : 'ノート内の項目はすでにスケジュールへ反映されています。';
   render();
 };
@@ -373,7 +373,7 @@ window.generateUniAiPlan = async () => {
       const advice = await callGemini(prompt);
       state.uniAiAdvice = advice.trim();
     } catch (err) {
-      state.uniAiAdvice = 'Gemini APIでのプラン生成に失敗しました。APIキーをご確認ください。';
+      state.uniAiAdvice = 'Gemini APIでのプラン生成に失敗しました。通信状況をご確認ください。';
     } finally {
       state.aiLoading = false;
       render();
@@ -530,17 +530,11 @@ window.submitNewItem = async (e) => {
 
 window.saveSettings = (e) => {
   e.preventDefault();
-  const keyInput = document.getElementById('settings-gemini-key').value.trim();
   const cidInput = sanitizeGoogleClientId(document.getElementById('settings-google-cid').value);
-  const keyChanged = keyInput !== state.geminiApiKey;
-  state.geminiApiKey = keyInput;
   state.googleClientId = cidInput;
-  if (keyInput) localStorage.setItem(API_KEY_STORAGE, keyInput);
-  else localStorage.removeItem(API_KEY_STORAGE);
-  if (keyChanged) localStorage.setItem('folio_gemini_api_key_updated_at', new Date().toISOString());
   if (cidInput) localStorage.setItem(CLIENT_ID_STORAGE, cidInput);
   else localStorage.removeItem(CLIENT_ID_STORAGE);
-  state.aiBannerMessage = 'APIキー・Google連携設定を保存しました。';
+  state.aiBannerMessage = 'Google連携設定を保存しました。';
   state.modal = null;
   render();
   if (state.driveAccessToken) {
@@ -562,7 +556,6 @@ function buildSyncPayloadString() {
     completedItemIds: state.completedItemIds,
     customCategoryRules: state.customCategoryRules,
     categoryOverrides: state.categoryOverrides,
-    geminiApiKey: state.geminiApiKey,
     paperStyle: state.paperStyle,
     theme: state.theme
   });
@@ -638,10 +631,9 @@ window.disconnectGoogleDrive = () => {
 };
 
 window.wipeLocalDeviceData = () => {
-  if (!confirm('この端末内の予定キャッシュ・APIキー・クライアントID・ログイン情報をすべて消去しますか？（Googleドライブ上のデータは消えません）')) return;
+  if (!confirm('この端末内の予定キャッシュ・クライアントID・ログイン情報をすべて消去しますか？（Googleドライブ上のデータは消えません）')) return;
   clearStoredGoogleToken(true);
-  [STORAGE_KEY, API_KEY_STORAGE, CLIENT_ID_STORAGE, EMAIL_STORAGE, ACCOUNT_LINKS_STORAGE, 'folio_notifications'].forEach(k => localStorage.removeItem(k));
-  state.geminiApiKey = '';
+  [STORAGE_KEY, 'folio_gemini_api_key', 'folio_gemini_api_key_updated_at', CLIENT_ID_STORAGE, EMAIL_STORAGE, ACCOUNT_LINKS_STORAGE, 'folio_notifications'].forEach(k => localStorage.removeItem(k));
   state.googleClientId = '';
   state.googleAccountEmail = '';
   state.accountLinks = {};
