@@ -557,6 +557,9 @@ function buildSyncPayloadString() {
     customCategoryRules: state.customCategoryRules,
     categoryOverrides: state.categoryOverrides,
     paperStyle: state.paperStyle,
+    mobileDefaultView: state.mobileDefaultView,
+    agendaDefaultMonths: state.agendaDefaultMonths,
+    showSleepOnHome: state.showSleepOnHome,
     theme: state.theme
   });
 }
@@ -631,12 +634,29 @@ window.disconnectGoogleDrive = () => {
 };
 
 window.wipeLocalDeviceData = () => {
-  if (!confirm('この端末内の予定キャッシュ・クライアントID・ログイン情報をすべて消去しますか？（Googleドライブ上のデータは消えません）')) return;
+  if (!confirm('この端末内の予定キャッシュ・クライアントID・パスキー設定・ログイン情報をすべて消去しますか？（Googleドライブ上のデータは消えません）')) return;
   clearStoredGoogleToken(true);
-  [STORAGE_KEY, 'folio_gemini_api_key', 'folio_gemini_api_key_updated_at', CLIENT_ID_STORAGE, EMAIL_STORAGE, ACCOUNT_LINKS_STORAGE, 'folio_notifications'].forEach(k => localStorage.removeItem(k));
+  [
+    STORAGE_KEY,
+    'folio_gemini_api_key',
+    'folio_gemini_api_key_updated_at',
+    CLIENT_ID_STORAGE,
+    EMAIL_STORAGE,
+    ACCOUNT_LINKS_STORAGE,
+    'folio_notifications',
+    PASSKEY_ENABLED_STORAGE,
+    PASSKEY_CRED_ID_STORAGE,
+    PASSKEY_RELOCK_STORAGE,
+    MOBILE_DEFAULT_VIEW_STORAGE,
+    AGENDA_DEFAULT_MONTHS_STORAGE,
+    SHOW_SLEEP_ON_HOME_STORAGE
+  ].forEach(k => localStorage.removeItem(k));
   state.googleClientId = '';
   state.googleAccountEmail = '';
   state.accountLinks = {};
+  state.passkeyLockEnabled = false;
+  state.passkeyCredId = '';
+  state.isAppLocked = false;
   state.items = [];
   state.notes = {};
   state.courses = [];
