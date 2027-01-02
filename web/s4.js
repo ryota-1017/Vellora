@@ -282,33 +282,6 @@ window.syncWithGoogleDrive = async (silent = false) => {
             localStorage.setItem(ACCOUNT_LINKS_STORAGE, JSON.stringify(state.accountLinks));
           }
 
-          let remoteGeminiKey = remoteData.geminiApiKey || '';
-          let remoteGeminiUpdatedAt = remoteData.geminiApiKeyUpdatedAt || '';
-          if (!remoteGeminiKey && matchingFiles.length > 1) {
-            for (let i = 1; i < Math.min(matchingFiles.length, 5); i++) {
-              try {
-                const altRes = await fetch(`https://www.googleapis.com/drive/v3/files/${matchingFiles[i].id}?alt=media`, {
-                  headers: { Authorization: `Bearer ${state.driveAccessToken}` }
-                });
-                if (altRes.ok) {
-                  const altData = await altRes.json();
-                  if (altData.geminiApiKey) {
-                    remoteGeminiKey = altData.geminiApiKey;
-                    remoteGeminiUpdatedAt = altData.geminiApiKeyUpdatedAt || '';
-                    break;
-                  }
-                }
-              } catch (e) {}
-            }
-          }
-
-          const localGeminiUpdatedAt = localStorage.getItem('folio_gemini_api_key_updated_at') || '';
-          if (remoteGeminiKey && (!state.geminiApiKey || (remoteGeminiUpdatedAt && (!localGeminiUpdatedAt || remoteGeminiUpdatedAt > localGeminiUpdatedAt)))) {
-            state.geminiApiKey = remoteGeminiKey;
-            localStorage.setItem(API_KEY_STORAGE, state.geminiApiKey);
-            if (remoteGeminiUpdatedAt) localStorage.setItem('folio_gemini_api_key_updated_at', remoteGeminiUpdatedAt);
-          }
-
           if (remoteData.googleClientId && !state.googleClientId) {
             state.googleClientId = sanitizeGoogleClientId(remoteData.googleClientId);
             localStorage.setItem(CLIENT_ID_STORAGE, state.googleClientId);
@@ -392,8 +365,6 @@ async function uploadToGoogleDrive(silent) {
     categoryOverrides: state.categoryOverrides,
     accountLinks: state.accountLinks,
     googleClientId: state.googleClientId,
-    geminiApiKey: state.geminiApiKey,
-    geminiApiKeyUpdatedAt: localStorage.getItem('folio_gemini_api_key_updated_at') || '',
     paperStyle: state.paperStyle,
     mobileDefaultView: state.mobileDefaultView,
     agendaDefaultMonths: state.agendaDefaultMonths,
